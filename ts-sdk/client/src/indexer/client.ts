@@ -1,0 +1,248 @@
+import type { Address } from "viem";
+import { TriptychError } from "../errors";
+import type { AccountValuePoint } from "./account-value";
+import type { BadDebt, LendEvent, LenderFlow, MarketPoint } from "./lending";
+import type {
+  Candle,
+  CandleInterval,
+  FablesStakedRange,
+  LiquidityCurve,
+  LpSort,
+  PoolDay,
+  PoolLp,
+  PoolStats,
+  PoolSwap,
+} from "./pools";
+import type { Borrower, HeldPosition, LiquidatedPosition, PositionFlow, Trade, TradingAccount } from "./positions";
+import type { DeploymentTvl, ProtocolDay } from "./protocol";
+
+/**
+ * Where the indexer lives and how to reach it. The indexer is the protocol's history: what the chain cannot answer in
+ * one call (which positions an account holds, what it paid in, candles, trades). Nothing that signs depends on it.
+ */
+export interface IndexerConfig {
+  /** The indexer's base URL, e.g. `https://indexer.example.com` */
+  url: string;
+  /** A `fetch` to use instead of the global one (a server-side proxy, a test double) */
+  fetch?: typeof fetch;
+  /** Gives up on a request after this long. Default 15,000 ms */
+  timeoutMs?: number;
+}
+
+/** How far the indexer has read the chain */
+export interface IndexerStatus {
+  /** The last block indexed */
+  block: bigint;
+  /** That block's time, unix seconds */
+  timestamp: number;
+}
+
+type Query = Record<string, string | number | boolean | undefined>;
+
+/** A pool address (20 bytes: v3) or pool id (32 bytes: v4) */
+const POOL_KEY = /^0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/;
+
+/**
+ * A typed client for the Triptych indexer's REST API. Amounts too large for a JSON number come as decimal strings
+ * (`BigInt(x)` them); USD figures and prices are plain numbers.
+ *
+ * Every method throws `TriptychError` `INDEXER_UNAVAILABLE` when the indexer cannot be reached or answers with an
+ * error, so a caller can fall back (the chain is always the source of truth for live state), and `INVALID_INPUT`
+ * when a pool key is neither a 20-byte address nor a 32-byte pool id.
+ *
+ * @example
+ * const indexer = createIndexerClient({ url: "https://indexer.example.com" });
+ * const ids = await positionIds(indexer, triptych, account);
+ * const flows = await indexer.flows(account);
+ */
+export function createIndexerClient(config: IndexerConfig) {
+  const base = config.url.replace(/\/+$/, "");
+  const send = config.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+  const timeoutMs = config.timeoutMs ?? 15_000;
+
+  /** GET `path` with `query` (undefined values left out) and parse the JSON answer. For endpoints this client has no method for */
+  async function get<T>(path: string, query: Query = {}): Promise<T> {
+    const search = new URLSearchParams();
+    for (const [name, value] of Object.entries(query)) if (value !== undefined) search.set(name, String(value));
+    const target = `${base}${path}${search.size ? `?${search}` : ""}`;
+    let response: Response;
+    try {
+      response = await send(target, { signal: AbortSignal.timeout(timeoutMs) });
+    } catch (cause) {
+      throw new TriptychError("INDEXER_UNAVAILABLE", "The indexer could not be reached", { path }, { cause });
+    }
+    if (!response.ok)
+      throw new TriptychError("INDEXER_UNAVAILABLE", `The indexer answered ${response.status}`, {
+        path,
+        status: response.status,
+      });
+    try {
+      return (await response.json()) as T;
+    } catch (cause) {
+      throw new TriptychError("INDEXER_UNAVAILABLE", "The indexer's answer was not JSON", { path }, { cause });
+    }
+  }
+
+  const address = (account: string) => account.toLowerCase();
+  const poolKey = (pool: string) => {
+    if (!POOL_KEY.test(pool))
+      throw new TriptychError("INVALID_INPUT", "Pool must be an address (20 bytes) or pool id (32 bytes)", { pool });
+    return pool.toLowerCase();
+  };
+  const poolGet = async <T>(pool: string, suffix: string, query?: Query): Promise<T> =>
+    get<T>(`/pools/${poolKey(pool)}${suffix}`, query);
+
+  /** How far the indexer has read; null before it indexed its first block */
+  async function status(): Promise<IndexerStatus | null> {
+    const chains = Object.values(
+      await get<Record<string, { block?: { number?: number; timestamp?: number } }>>("/status"),
+    );
+    const block = chains[0]?.block;
+    return block?.number === undefined ? null : { block: BigInt(block.number), timestamp: block.timestamp ?? 0 };
+  }
+
+  /**
+   * Waits until the indexer has read `block` (pass the block of a transaction just mined, so what follows sees it).
+   * Returns whether it got there within `timeoutMs` (default 10,000); the caller decides what a slow indexer means
+   */
+  async function waitUntilIndexed(
+    block: bigint,
+    options: { timeoutMs?: number; pollMs?: number } = {},
+  ): Promise<boolean> {
+    const until = Date.now() + (options.timeoutMs ?? 10_000);
+    for (;;) {
+      const now = await status();
+      if (now && now.block >= block) return true;
+      if (Date.now() >= until) return false;
+      await new Promise((resolve) => setTimeout(resolve, options.pollMs ?? 1_000));
+    }
+  }
+
+  return {
+    /** The base URL requests go to */
+    url: base,
+    get,
+    status,
+    waitUntilIndexed,
+
+    /** Every listed pool with its price, TVL and 24h volume, fees and change */
+    pools: () => get<PoolStats[]>("/pools"),
+
+    /**
+     * A pool's candles, oldest first: the latest `limit` (default 300, at most 1000), or the page ending just before
+     * `before` (unix seconds). Buckets without a swap come back flat at the last close
+     */
+    candles: (pool: string, options: { interval?: CandleInterval; limit?: number; before?: number } = {}) =>
+      poolGet<Candle[]>(pool, "/candles", options),
+
+    /** A pool's days, oldest first: TVL, volume, fees and fee APR for the latest `limit` (default 90, at most 365) */
+    days: (pool: string, options: { limit?: number } = {}) => poolGet<PoolDay[]>(pool, "/days", options),
+
+    /** A pool's latest swaps (`kind: "swap"`, the default) or liquidity changes (`"liquidity"`), newest first; `limit` default 50, at most 200 */
+    swaps: (pool: string, options: { kind?: "swap" | "liquidity"; limit?: number } = {}) =>
+      poolGet<PoolSwap[]>(pool, "/swaps", options),
+
+    /** A pool's liquidity profile around its price (refreshed every few minutes); null when there is none yet */
+    liquidity: async (pool: string) => get<LiquidityCurve | null>("/liquidity", { pool: poolKey(pool) }),
+
+    /** A pool's largest direct liquidity providers by `sort` (default "value"); `limit` default 25, at most 100; `openOnly` leaves out wallets with nothing left */
+    poolLps: (
+      pool: string,
+      options: { sort?: LpSort; direction?: "asc" | "desc"; limit?: number; openOnly?: boolean } = {},
+    ) =>
+      poolGet<PoolLp[]>(pool, "/lps", {
+        sort: options.sort,
+        dir: options.direction,
+        limit: options.limit,
+        open: options.openOnly ? 1 : undefined,
+      }),
+
+    /**
+     * The liquidity staked in each range of every Fables pool, by pool id (lowercase), from the hooks' stake events:
+     * what `fablesStream` takes as a pool's `ranges`
+     */
+    fablesStaked: async () => {
+      const byPool = await get<Record<string, FablesStakedRange[]>>("/fables/staked");
+      return new Map(Object.entries(byPool).map(([id, ranges]) => [id.toLowerCase(), ranges]));
+    },
+
+    /** One Fables pool's staked ranges */
+    fablesPoolStaked: (poolId: string) => get<FablesStakedRange[]>(`/fables/pools/${poolId.toLowerCase()}/staked`),
+
+    /** Triptych trades, newest first, narrowed by any of account, deployment ("uniswap-v3") and pair; `limit` default 50, at most 200 */
+    trades: (filter: { account?: string; deployment?: string; pairKey?: string; limit?: number } = {}) =>
+      get<Trade[]>("/trades", {
+        ...filter,
+        account: filter.account && address(filter.account),
+        pairKey: filter.pairKey?.toLowerCase(),
+      }),
+
+    /** The cash flows of every position an account ever had, closed ones included */
+    flows: (account: string) => get<PositionFlow[]>("/flows", { account: address(account) }),
+
+    /** The positions an account holds now, in every deployment. See {@link positionIds} for one deployment's ids */
+    heldPositions: (account: string) => get<HeldPosition[]>("/positions", { account: address(account) }),
+
+    /** Positions an account was liquidated in, held or not, in every deployment; read what is left with `leftover` */
+    liquidatedPositions: (account: string) => get<LiquidatedPosition[]>("/liquidated", { account: address(account) }),
+
+    /**
+     * Positions with debt, lowest health first; `dex` narrows to one deployment or a list, `asset` to positions owing
+     * that token. Health is as of the last indexed change, so read the live one (`triptych.position`) before liquidating
+     */
+    borrowers: (filter: { dex?: string | readonly string[]; asset?: Address } = {}) =>
+      get<Borrower[]>("/borrowers", {
+        dex: typeof filter.dex === "string" ? filter.dex : filter.dex?.length ? filter.dex.join(",") : undefined,
+        asset: filter.asset && address(filter.asset),
+      }),
+
+    /**
+     * The smart accounts a wallet owns (a one-click trading account among them): what it trades through them is under
+     * their addresses, not its own. Empty for a wallet with none
+     */
+    tradingAccounts: (owner: string) => get<TradingAccount[]>("/trading-accounts", { owner: address(owner) }),
+
+    /**
+     * Net value through time, oldest first: one account's, or several added up into one line (a wallet and its smart
+     * account). A point every hour, and one on each side of every block an account moved in (a deposit, a trade), so
+     * the line jumps exactly there. Unclaimed staking rewards are not in it. Empty for accounts that never held anything
+     */
+    accountValues: (accounts: string | readonly string[]) =>
+      get<AccountValuePoint[]>("/account-value", {
+        account: (typeof accounts === "string" ? [accounts] : accounts).map(address).join(","),
+      }),
+
+    /** An account's lender shares per market, with what its interest is computed from */
+    lenders: (account: string) => get<LenderFlow[]>("/lenders", { account: address(account) }),
+
+    /** An account's lending history, newest first; `limit` default 200, at most 1000 */
+    lendEvents: (account: string, options: { limit?: number } = {}) =>
+      get<LendEvent[]>("/lend-events", { account: address(account), ...options }),
+
+    /**
+     * A lending market's history, oldest first: hourly (default) or daily points; `limit` default 168, at most 1000.
+     * `deployment` is the market's set (a deployment's `setKey`); a DEX's `key` names its set's market too
+     */
+    marketHistory: (
+      market: { deployment: string; asset: string },
+      options: { interval?: 3600 | 86_400; limit?: number } = {},
+    ) =>
+      get<MarketPoint[]>("/markets/history", {
+        deployment: market.deployment,
+        asset: address(market.asset),
+        ...options,
+      }),
+
+    /** Bad debt written off, for every market that ever had any */
+    badDebt: () => get<BadDebt[]>("/bad-debt"),
+
+    /** The protocol by day over the last `days` (default 90), oldest first */
+    protocolDays: (days?: number) => get<ProtocolDay[]>("/stats/days", { days }),
+
+    /** The LP collateral in each deployment at today's pool prices; refreshed every minute */
+    tvl: () => get<DeploymentTvl[]>("/tvl"),
+  };
+}
+
+/** What `createIndexerClient` returns */
+export type IndexerClient = ReturnType<typeof createIndexerClient>;

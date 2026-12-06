@@ -1,0 +1,40 @@
+[package]
+name = "triptych-sdk-metrics"
+description = "The numbers an app shows about Triptych markets and positions: values, profit, rates, yields, rewards, payoff curves, liquidity charts and totals."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+readme = "README.md"
+keywords = ["defi", "uniswap", "lending", "ethereum"]
+categories = ["cryptography::cryptocurrencies", "mathematics"]
+
+[lib]
+bench = false
+
+[features]
+default = []
+## Serialize and Deserialize for the public types (numbers as 0x-prefixed hex strings)
+serde = ["dep:serde", "alloy-primitives/serde", "triptych-sdk-core/serde", "triptych-sdk-flows/serde"]
+## TypeScript types for the public types (`tsify`), for the JavaScript bindings in `rust-sdk/wasm`
+wasm = ["serde", "triptych-sdk-core/wasm", "triptych-sdk-flows/wasm", "dep:tsify", "dep:wasm-bindgen", "dep:serde-wasm-bindgen"]
+
+[dependencies]
+triptych-sdk-core.workspace = true
+triptych-sdk-flows.workspace = true
+alloy-primitives.workspace = true
+serde = { workspace = true, optional = true }
+tsify = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+serde-wasm-bindgen = { workspace = true, optional = true }
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "sdk"
+harness = false
+
+[lints]
+workspace = true

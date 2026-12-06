@@ -1,0 +1,194 @@
+# @triptych/sdk
+
+> TypeScript SDK for Triptych, a lending protocol where DEX liquidity positions (Uniswap v3, Uniswap v4, Fables) are
+> collateral that borrows from the same deployment's lending markets. Built on viem. One function per user action;
+> every function prepares first and signs nothing.
+
+## Mental model
+
+- A **deployment** is one DEX on one chain (`getDeployment(chainId, "uniswap-v3" | "uniswap-v4" | "fables")`). A client
+  is bound to one deployment. Positions of different deployments are separate. So are their lending markets, unless
+  the deployments share a set (`isolated: false`, same `marketManager`): Uniswap v3 and v4 borrow from the same Core
+  markets.
+  The indexer files a position's rows under the deployment's `key` and a market's rows (lenders, history, bad debt)
+  under its `setKey` ("core" for both).
+- A **position** is concentrated liquidity in a price range plus up to two debts. Its id is a bigint; in a shared
+  set its top byte is the DEX's index (`positionAdapterIndex(id)`), so show `positionNumber(id)`. Leverage is
+  position size over margin (size less debt). Health above 1e18 is safe; under it, anyone can liquidate.
+- The client can hold the wallet: `createTriptychClient({ publicClient, wallet, deployment })`. It then sends with it,
+  and every intent's `account` defaults to its address. Without one it reads and prepares; pass `account` to the
+  intent and the wallet to `send(wallet)` or `execute(wallet)`.
+- An **intent** is one user action. Every intent returns
+  `{ preview, warnings, approvals, plan, value, execute, send, calls }`:
+  - `preview`: what would happen, computed with the contracts' own math (WebAssembly, bit-exact).
+  - `warnings`: `{ code, message }[]`; the intent is still prepared. Check before sending.
+  - `approvals`: ERC-20 approvals still missing.
+  - `execute()`: the whole action: sends each missing approval and waits, sends the intent, returns its receipt.
+    Nothing pauses in between, so check `preview` and `warnings` first.
+  - `send()`: simulates, then sends the intent alone and returns the hash; send each `approval.send()` and wait
+    for it first. Only `execute` and `send` sign.
+  - `calls()`: the approvals, the operator call and the action as plain `{ to, data, value? }[]`, in order, for a
+    sender that batches them into one confirmation (a smart account, a wallet's `sendCalls`). Signs nothing.
+
+## Setup
+
+```ts
+import { createPublicClient, createWalletClient, http } from "viem";
+import { createTriptychClient, getDeployment } from "@triptych/sdk";
+
+const publicClient = createPublicClient({ chain, transport: http(rpcUrl) });
+const triptych = createTriptychClient({ publicClient, deployment: getDeployment(chain.id, "uniswap-v4")! });
+```
+
+Reads are batched through Multicall3 automatically. Preparing an intent takes two to four RPC requests.
+
+## Intents
+
+| Function | Arguments | Does |
+|---|---|---|
+| `openPosition` | `pair, pool, range, margin, leverage?, borrow?, swap?, slippageBps?, account?` | Opens a leveraged position |
+| `closePosition` | `account, id, slippageBps?` | Closes it and repays its debts |
+| `addMargin` | `account, id, margin` | Adds margin: lower leverage |
+| `removeMargin` | `account, id, fraction` | Takes margin out: higher leverage |
+| `repay` | `account, id, repay` (`"all"` or amounts), `gasReserve?` | Repays debt from the wallet; paying in ETH leaves `gasReserve` for gas |
+| `setLeverage` | `account, id, leverage` | Moves to a target leverage, wallet untouched; `swap: false` lowers it with no swap |
+| `switchDebt` | `account, id, from` | Moves a debt from one of the position's tokens into the other, wallet untouched |
+| `collectFees` | `account, id` | Pays out earned swap fees |
+| `compound` | `account, id` | Adds earned fees to the position |
+| `claimRewards` | `account, id, proofsUrl?` | Fables: claims FABLES, first what Fables settled to the position (`proofsUrl` is a browser's proxy of Fables' proofs) |
+| `collectLeftoverFees` | `account, id` | Pays out swap fees owed from a position the account no longer holds (after a liquidation) |
+| `liquidate` | `borrower, id, repay?, account?` | Liquidates an unhealthy position, no capital |
+| `supply` | `asset, amount, account?` | Lends a token |
+| `withdraw` | `account, asset, amount` (`"all"` or amount) | Takes a deposit back |
+
+Each is a method of the client (`triptych.openPosition(args)`) and a standalone function
+(`openPosition(triptych, args)`).
+
+```ts
+const open = await triptych.openPosition({
+  pair: { token0: usdg, token1: weth }, // any order
+  pool: { fee: 500, tickSpacing: 10 }, // v3: fee. v4: fee + tickSpacing. Fables: hooks + tickSpacing
+  range: { lowerPrice: 1800, upperPrice: 2300, quote: usdg }, // or { tickLower, tickUpper }
+  margin: { token: usdg, amount: 100_000000n }, // token units: USDG has 6 decimals
+  leverage: 3,
+});
+if (open.warnings.length === 0) await open.execute();
+```
+
+## Aggregators (optional)
+
+Off unless configured; without them every swap uses the DEX's pools. `createAggregators({ chainId, publicClient,
+kyber: { clientId }, velora: true, openOcean: true, zeroEx: { apiKey } | { proxyUrl }, oneInch: { apiKey } | { proxyUrl } })`
+returns the list. Pass it to an intent as `aggregators` (each swap takes the better of the pools and the aggregators
+the router lists, after gas; needs `account`; add `usd: (token, amount) => number | undefined` to drop quotes paying over
+1% more than they take in and to weigh each route's gas), or swap with the `swap` intent (`{ account, tokenIn, tokenOut, amountIn, aggregators,
+minAmountOut?, via?, approve? }`: straight to the aggregator's own contract unless `via: "router"` (a session key's path), approved for the amount sold unless `approve: "unlimited"`, quoted, simulated with its approval,
+`minAmountOut` enforced on chain, refused as `NO_ROUTE`, `PRICE_MOVED`, `UNSAFE_ROUTE`, or straight to an aggregator
+with a short wallet `INSUFFICIENT_BALANCE`), or by hand with `bestQuotes(aggregators, { tokenIn, tokenOut, amountIn, origin }, usdValue)` and
+`quote.build(sender, slippageBps, deadline)` (pass `origin, { skipChecks: true }` for a wallet that hasn't approved yet,
+and simulate it yourself with `simulateSwap`). ETH is `NATIVE_ETH`; ETH for WETH is a wrap, which `swap` refuses. Never put an API key in a
+browser: use the proxies in `@triptych/sdk/proxy`. Every aggregator is pinned to one contract per chain; approve only
+`quote.spender`, for the amount sold.
+
+## Units
+
+- Token amounts are bigints in the token's smallest units. Never pass human decimals as amounts.
+- `…Wad` values are 1e18 fixed point (`healthWad`, `collateralUsdWad`); USD values are at oracle prices.
+- `healthWad` is `NO_DEBT_HEALTH_WAD` (`type(uint256).max`) when a position has no debt: show it as "no debt", not a number.
+- Prices in ranges and previews are human numbers, quoted in `quote` per unit of the other token.
+- `slippageBps` is basis points as a bigint (default `50n`, 0.5%).
+- WETH amounts are paid and received as ETH by default (`payNative: false` / `receiveNative: false` to use WETH).
+
+## Errors
+
+Every failure is a `TriptychError` with a stable `code`, a `message` and JSON-safe `details`. Match on `code`.
+
+- `INVALID_INPUT`, `INVALID_RANGE`: fix the arguments.
+- `POOL_NOT_FOUND`, `PAIR_NOT_LISTED`: this deployment cannot do it; try another pool or deployment.
+- `UNPRICED`: the oracle has no fresh price for `details.token` (stock tokens outside market hours). Only
+  `closePosition` works on such a position.
+- `POSITION_NOT_FOUND`, `NOTHING_TO_DO`: nothing to act on.
+- `ACCOUNT_MISMATCH`: `send` was called with a different wallet than the intent was prepared for.
+- `REVERTED`: the simulation failed; `details.errorName` is the contract's error.
+- `NO_ROUTE`: no aggregator returned a working route for the swap.
+- `PRICE_MOVED`: the swap pays less than `minAmountOut` now.
+- `UNSAFE_ROUTE`: the aggregator returned an unexpected target/spender, extra ETH value, or spent more than `amountIn`.
+- `INSUFFICIENT_BALANCE`: straight to an aggregator, the wallet holds less than `amountIn`.
+- `INDEXER_UNAVAILABLE`: the indexer could not be reached; chain state is unaffected.
+- `INSUFFICIENT_GAS`: a session key's own address (`details.address`) holds less ETH (`details.balance`, wei) than an
+  action's gas needs (`details.needed`): send it ETH. Nothing was sent
+- `SESSION_REFUSED`: the smart account's limits on the session key refuse the action (`details.reason`). Nothing was
+  sent; sending it again changes nothing
+- `SESSION_EXPIRED`, `SESSION_REVOKED`: a session key no longer works; its owner must approve it again. Stop sending.
+- `REVERTED_ON_CHAIN`: a session key's action was included and reverted (`details.transactionHash`): nothing changed,
+  its gas was paid. Prepare again before retrying.
+
+Warning codes: `WOULD_REVERT` (do not send), `ABOVE_SAFE_LEVERAGE`, `OUT_OF_RANGE`, `LOW_MARKET_CASH`,
+`INSUFFICIENT_BALANCE`, `PROOFS_UNAVAILABLE` (Fables' proofs file can't be read: a FABLES claim pays only what already reached the position),
+`TARGET_NOT_REACHED` (`setLeverage` with `swap: false` stops above its target: the rest of the debt is in a token the
+position does not hold).
+
+## Reads
+
+- `triptych.markets()`: every lending market (asset, decimals, price, supply, borrow, cash, APRs).
+- `triptych.pair(token0, token1)`: a pair's oracle prices and risk settings.
+- `triptych.positionsOrUnpriced(account, ids)`: live position state. Ids are not listable on chain; get them from the
+  indexer: `positionIds(indexer, triptych, account)`.
+- `triptych.lender(account)`: an account's deposits.
+
+## Indexer (optional)
+
+`createIndexerClient({ url })`: history the chain cannot answer in one call. `pools`, `candles`, `swaps`, `trades`,
+`flows` (PnL = value now + withdrawnUsd - depositedUsd), `heldPositions`, `tradingAccounts` (the smart accounts a wallet owns), `lenders`, `lendEvents`, `marketHistory`,
+`protocolDays`, `get(path, query)`. Large amounts are decimal strings.
+
+## As tools for a model
+
+```ts
+import { intentTools, prepareIntent, preparedToJson } from "@triptych/sdk";
+
+// intentTools: [{ name, description, inputSchema }] for all fourteen intents (JSON Schema; bigints as decimal strings)
+const prepared = await prepareIntent(triptych, toolCall.name, toolCall.input);
+const result = preparedToJson(prepared); // JSON-safe: preview, warnings, approvals, value, actions
+// Sending stays with the code that holds the wallet: prepared.execute()
+```
+
+## Trading a user's smart account (session key)
+
+An agent never asks for a user's private key. The user gives it a session key: in the Triptych app, Settings > Agents,
+"Create agent key", then one copied line starting with `trp1:`. Ask the user for that line and store it as a secret
+(`TRIPTYCH_SESSION`).
+
+```ts
+import { createSessionWallet } from "@triptych/sdk/session"; // needs @zerodev/sdk, @zerodev/permissions, tslib
+
+const wallet = await createSessionWallet({
+  publicClient, // its chain is the one traded on
+  session, // the trp1: line
+});
+const triptych = createTriptychClient({ publicClient, wallet, deployment });
+```
+
+- Every intent's `account` is the user's smart account. The key may call Triptych's contracts only, until its expiry,
+  up to an action cap; it can't send funds anywhere. The user can revoke it at any time.
+- Gas: the key pays its own. `wallet.gasAddress` (the key's address) sends each action and must hold a little ETH;
+  the smart account pays nothing. No bundler, no paymaster. On `INSUFFICIENT_GAS`, tell the user to send ETH to
+  `details.address` (`details.needed` and `details.balance` are wei). `returnGas({ publicClient, session })` sends
+  what is left at that address back to the smart account, whatever the key's state.
+- `swap` must pass `via: "router"`: the key may not call an aggregator's contract.
+- A smart account sends approvals inside the action: use `prepared.execute()`, there is no separate approval step.
+- `createSessionWallet` throws `INVALID_INPUT` (not a session, wrong chain, wrong key), `SESSION_EXPIRED` or
+  `SESSION_REVOKED` before anything is sent. A send throws `SESSION_REFUSED` when the account's limits refuse the
+  action (don't retry it) and `REVERTED_ON_CHAIN` when it was included and reverted.
+- Whoever holds the line can lose the account's funds through bad trades. Never log or share it.
+- To never hold a secret the user saw: `createSessionKey()` makes `{ privateKey, address }`; the user approves
+  `address` in the app ("My agent has its own key") and copies back a `trp1:` line with no secret in it; pass both,
+  `createSessionWallet({ ..., session, privateKey })`.
+
+## Rules for agents
+
+1. Always read `warnings` before sending. Never send with `WOULD_REVERT`.
+2. Show the preview's liquidation prices and health to the user before a leveraged open or a leverage change.
+3. Send approvals first and wait for each receipt.
+4. Prepare again if more than a minute passed or the price moved: a prepared intent is a snapshot.
+5. Amounts are smallest units. Read `decimals` from `triptych.markets()` before converting a human amount.

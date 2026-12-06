@@ -1,0 +1,9 @@
+{
+  "name": "triptych-sdk",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "packageManager": "pnpm@10.12.1"
+}

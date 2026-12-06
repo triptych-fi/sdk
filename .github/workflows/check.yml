@@ -1,0 +1,52 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true # the contracts, for their vectors (not recursive: their libraries aren't needed)
+
+      - uses: dtolnay/rust-toolchain@1.88.0 # the MSRV
+
+      - uses: dtolnay/rust-toolchain@1.100.0 # the version ts-sdk/core/pkg was built with: wasm-pkg-check compares bytes
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@just
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Rust: fmt, clippy (host and wasm32), tests, docs, MSRV, the wasm build
+      - run: just fmt-check lint test doc msrv wasm
+
+      # The committed WebAssembly package matches the Rust crates; both benchmarks still run
+      - run: just wasm-pkg-check bench-check
+
+      # The vectors here are the contracts' (contracts/formal/vectors)
+      - run: just vectors-check
+
+      # The TypeScript client: Biome, dependency rules and dead-code checks, types, tests, the npm build
+      - run: just ts

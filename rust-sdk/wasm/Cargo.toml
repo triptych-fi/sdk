@@ -1,0 +1,26 @@
+[package]
+name = "triptych-sdk-wasm"
+description = "JavaScript bindings for the Triptych SDK's Rust crates (core, flows, metrics), built by wasm-pack into the TypeScript core package."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+readme = "README.md"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+triptych-sdk-core = { workspace = true, features = ["wasm"] }
+triptych-sdk-flows = { workspace = true, features = ["wasm"] }
+triptych-sdk-metrics = { workspace = true, features = ["wasm"] }
+alloy-primitives = { workspace = true, features = ["serde"] }
+serde.workspace = true
+tsify.workspace = true
+wasm-bindgen.workspace = true
+serde-wasm-bindgen.workspace = true
+
+[lints]
+workspace = true

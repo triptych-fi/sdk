@@ -1,0 +1,94 @@
+{
+  "name": "@triptych/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for Triptych on viem: one call per user action (open, close, margin, leverage, lend, liquidate), previews with the contracts' own math, an indexer client and agent tools.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./proxy": "./src/aggregators/proxy.ts",
+    "./session": "./src/session/index.ts"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "generate": "node scripts/generate.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "lint": "biome check ..",
+    "lint:fix": "biome check --write ..",
+    "lint:ci": "biome ci ..",
+    "arch": "depcruise src --config .dependency-cruiser.mjs",
+    "knip": "knip",
+    "build": "tsup",
+    "prepack": "tsup"
+  },
+  "dependencies": {
+    "@triptych/sdk-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@zerodev/permissions": "^5.6.0",
+    "@zerodev/sdk": "^5.5.0",
+    "tslib": "^2.8.0",
+    "viem": "^2.57.0"
+  },
+  "peerDependenciesMeta": {
+    "@zerodev/permissions": {
+      "optional": true
+    },
+    "@zerodev/sdk": {
+      "optional": true
+    },
+    "tslib": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.4",
+    "@types/node": "^24.0.0",
+    "@zerodev/permissions": "^5.6.4",
+    "@zerodev/sdk": "^5.5.12",
+    "dependency-cruiser": "^18.9.0",
+    "knip": "^6.48.0",
+    "tslib": "^2.8.1",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0",
+    "viem": "^2.57.1"
+  },
+  "files": [
+    "dist",
+    "llms.txt",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./proxy": {
+        "types": "./dist/proxy.d.ts",
+        "default": "./dist/proxy.js"
+      },
+      "./session": {
+        "types": "./dist/session.d.ts",
+        "default": "./dist/session.js"
+      }
+    },
+    "types": "./dist/index.d.ts",
+    "main": "./dist/index.js"
+  },
+  "engines": {
+    "node": ">=20.6"
+  },
+  "keywords": [
+    "triptych",
+    "defi",
+    "lending",
+    "liquidity",
+    "uniswap",
+    "viem",
+    "sdk",
+    "agents"
+  ]
+}

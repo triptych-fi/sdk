@@ -1,0 +1,27 @@
+{
+  "name": "@triptych/sdk-core",
+  "version": "0.1.0",
+  "description": "Triptych's contract math (the Rust core) as WebAssembly: health checks, lens searches, liquidation and market math, bit-exact with the contracts.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./pkg/triptych_sdk_core.js",
+  "types": "./pkg/triptych_sdk_core.d.ts",
+  "exports": {
+    ".": {
+      "types": "./pkg/triptych_sdk_core.d.ts",
+      "default": "./pkg/triptych_sdk_core.js"
+    },
+    "./triptych_sdk_core_bg.wasm": "./pkg/triptych_sdk_core_bg.wasm"
+  },
+  "files": [
+    "pkg",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "sh build.sh"
+  },
+  "devDependencies": {
+    "wasm-pack": "^0.15.0"
+  }
+}

@@ -1,0 +1,187 @@
+import {
+  type Address,
+  getAddress,
+  type Hex,
+  HttpRequestError,
+  type PublicClient,
+  TimeoutError,
+  type Transport,
+  toHex,
+} from "viem";
+import { formatUserOperation, getUserOperationHash } from "viem/account-abstraction";
+import { TriptychError } from "../errors";
+
+// The bundler's estimate ran a market withdrawal out of gas on a fork (371k estimated, 670k used)
+const CALL_GAS_BUFFER_PCT = 150n;
+
+/** How many times, a second apart, a send whose answer was lost is looked up before it is called failed */
+const LOST_SEND_LOOKUPS = 5;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** An action of a smart account that was included, from its receipt: who it was and what its gas cost the account */
+export interface IncludedAction {
+  chainId: number;
+  account: Address;
+  userOpHash: Hex;
+  /** Wei the account paid (0 when the relay covered it) */
+  cost: bigint;
+}
+
+/** An included action that reverted: nothing changed, and its gas was still paid */
+export interface RevertedAction {
+  transactionHash: Hex;
+  /** The revert's data ("0x" when it ran out of gas) */
+  reason: Hex;
+  gasCost: bigint;
+}
+
+/** What a caller can hear from, or change in, `sessionRelay` */
+export interface SessionRelayOptions {
+  /** Told of each included action, from its receipt */
+  onIncluded?: (action: IncludedAction) => void;
+  /** The error thrown for an included action that reverted (default: `TriptychError` `REVERTED_ON_CHAIN`) */
+  revertedError?: (action: RevertedAction) => Error;
+}
+
+type UserOperationRpc = { sender: Address; callData: Hex };
+type UserOperationReceiptRpc = {
+  success: boolean;
+  reason: Hex;
+  sender: Address;
+  userOpHash: Hex;
+  actualGasCost: Hex;
+  receipt: { transactionHash: Hex };
+} | null;
+
+const revertedOnChain = ({ transactionHash, reason, gasCost }: RevertedAction): Error =>
+  new TriptychError(
+    "REVERTED_ON_CHAIN",
+    "The action was included and reverted: nothing changed, and its gas was paid",
+    {
+      transactionHash,
+      reason,
+      gasCost: gasCost.toString(),
+    },
+  );
+
+/**
+ * The calls' gas as the chain estimates it, sent by the EntryPoint as it sends them; 0 when the estimate fails. The
+ * bundler's own estimate fell short on an open (553k estimated, 870k needed; tx 0x36845ec2…, 2026-11-19)
+ */
+const ownCallGas = (
+  publicClient: PublicClient,
+  userOperation: UserOperationRpc,
+  entryPoint: Address,
+): Promise<bigint> =>
+  publicClient
+    .estimateGas({ account: entryPoint, to: userOperation.sender, data: userOperation.callData })
+    .catch(() => 0n);
+
+/**
+ * A bundler's transport with three fixes, for a smart account's client (`bundlerTransport`). The calls' gas is the
+ * higher of the bundler's estimate and the chain's, raised by half. An included action that reverted throws: its bundle
+ * still succeeds, so nothing else would say so. A send whose answer was lost (a timeout, a dropped connection) is
+ * looked up by its hash for a few seconds before it is called failed: it may have landed. The caller's request options
+ * pass through (viem sends with no retry, so a signed action is never sent twice)
+ */
+export const sessionRelay = (
+  base: Transport,
+  publicClient: PublicClient,
+  chainId: number,
+  options: SessionRelayOptions = {},
+): Transport => {
+  const revertedError = options.revertedError ?? revertedOnChain;
+  return (config) => {
+    const transport = base(config);
+    type Request = typeof transport.request;
+    const send = async (args: { method: string; params?: unknown[] }, requestOptions: unknown) => {
+      try {
+        return await transport.request(args as never, requestOptions as never);
+      } catch (error) {
+        if (!(error instanceof HttpRequestError || error instanceof TimeoutError)) throw error;
+        const [userOperation, entryPointAddress] = args.params as [Record<string, Hex>, Address];
+        const hash = getUserOperationHash({
+          userOperation: formatUserOperation(userOperation as never),
+          entryPointAddress,
+          entryPointVersion: "0.7",
+          chainId,
+        });
+        for (let lookup = 0; lookup < LOST_SEND_LOOKUPS; lookup++) {
+          const known = await transport
+            .request({ method: "eth_getUserOperationByHash", params: [hash] } as never, { retryCount: 0 } as never)
+            .catch(() => null);
+          if (known) return hash;
+          await sleep(1000);
+        }
+        throw error;
+      }
+    };
+    return {
+      ...transport,
+      request: (async (args: { method: string; params?: unknown[] }, requestOptions?: unknown) => {
+        if (args.method === "eth_sendUserOperation") return send(args, requestOptions);
+        const result = await transport.request(args as never, requestOptions as never);
+        if (args.method === "eth_getUserOperationReceipt") {
+          const receipt = result as UserOperationReceiptRpc;
+          if (receipt)
+            options.onIncluded?.({
+              chainId,
+              account: getAddress(receipt.sender),
+              userOpHash: receipt.userOpHash,
+              cost: BigInt(receipt.actualGasCost),
+            });
+          if (receipt && !receipt.success)
+            throw revertedError({
+              transactionHash: receipt.receipt.transactionHash,
+              reason: receipt.reason,
+              gasCost: BigInt(receipt.actualGasCost),
+            });
+          return result;
+        }
+        if (args.method !== "eth_estimateUserOperationGas") return result;
+        const estimate = result as { callGasLimit: Hex };
+        const [userOperation, entryPoint] = args.params as [UserOperationRpc, Address];
+        const bundled = BigInt(estimate.callGasLimit);
+        const own = await ownCallGas(publicClient, userOperation, entryPoint);
+        return { ...estimate, callGasLimit: toHex(((own > bundled ? own : bundled) * CALL_GAS_BUFFER_PCT) / 100n) };
+      }) as Request,
+    };
+  };
+};
+
+/** Each link of an error's cause chain */
+function chain(error: unknown): object[] {
+  const out: object[] = [];
+  for (let e = error, depth = 0; e && typeof e === "object" && depth < 8; e = (e as { cause?: unknown }).cause, depth++)
+    out.push(e);
+  return out;
+}
+
+const text = (e: object, key: string): string | undefined => {
+  const value = (e as Record<string, unknown>)[key];
+  return typeof value === "string" ? value : undefined;
+};
+
+/**
+ * ZeroDev's answer when no gas policy covers an action, as its paymaster returns it to `zd_sponsorUserOperation` (the
+ * text Dynamic's ZeroDev SDK checks in `isGasSponsorshipError`). The only refusal confirmed so far: a used-up limit's
+ * wording is unknown, so it surfaces as an error, with ZeroDev's own words, rather than being guessed at
+ */
+export const NO_POLICY_MATCH = "userOp did not match any gas sponsoring policies";
+
+/**
+ * Whether ZeroDev's paymaster refused to pay an action's gas, so the action can be prepared again unsponsored. Only for
+ * errors from the paymaster's own call. True only for a JSON-RPC error whose message is a confirmed refusal
+ * (`NO_POLICY_MATCH`); false for anything else: an HTTP status (a 429, a 5xx), a network failure, a simulation or
+ * validation failure (an AA code, a revert), and every unknown error
+ */
+export function isSponsorshipRefusal(error: unknown): boolean {
+  const links = chain(error);
+  // An HTTP failure carries its status: the relay didn't answer, it didn't refuse
+  if (links.some((e) => typeof (e as { status?: unknown }).status === "number")) return false;
+  // A JSON-RPC error answered by the paymaster: viem's RpcRequestError keeps the server's message in `details`
+  const rpc = links.find((e) => typeof (e as { code?: unknown }).code === "number" && text(e, "details") !== undefined);
+  const message = rpc && text(rpc, "details");
+  return !!message && message.includes(NO_POLICY_MATCH) && !/\bAA\d\d\b/.test(message);
+}
