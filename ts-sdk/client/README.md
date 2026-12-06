@@ -74,7 +74,8 @@ that changes. Only `account` itself can send what was prepared for it.
 
 A sender that batches (a smart account, a wallet's `sendCalls`) takes the whole action as one list of plain calls:
 the missing approvals, the router as operator where it must be one, its Permit2 allowances, then the action. No
-signature, one confirmation:
+signature, one confirmation. A smart account's `send` gives a standing allowance unless told `permit: "exact"`: each
+one is a call it pays for, so later sends are the action alone:
 
 ```ts
 const calls = await open.calls(); // [{ to, data, value? }, ...] in order

@@ -82,11 +82,13 @@ export function executeMethods(ctx: ClientContext) {
       assertWalletChain(ctx.deployment.chainId, wallet);
       // A smart account cannot sign `SetOperator` (the tokens recover a plain signature): it sends the operator call
       // and the plan as one batch, which its bundler simulates. The batch also lets Permit2 move what the plan pulls
-      // and gives the router its allowance, so a smart account never approves as a step of its own
+      // and gives the router its allowance, so a smart account never approves as a step of its own. That allowance
+      // is a call it pays for, where a wallet's is a free signature (~65k gas on a session key's send: the call and
+      // its key's check of it), so it is a standing one unless the send says "exact"
       if (isSmartWallet(wallet)) {
         const [approves, calls] = await Promise.all([
           approveCalls(wallet.account.address, plan),
-          executeCalls(wallet.account.address, plan, options),
+          executeCalls(wallet.account.address, plan, { ...options, permit: options.permit ?? "standing" }),
         ]);
         return wallet.sendTransaction({ calls: [...approves, ...calls] });
       }

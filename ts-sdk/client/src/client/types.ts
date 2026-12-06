@@ -39,7 +39,8 @@ export interface ExecuteOptions {
   /**
    * What the wallet signs so the router can take the tokens the plan pulls, through Permit2 (free, in the same
    * transaction): "exact" (default) is what the plan takes, ending at its deadline; "standing" is no limit for 30
-   * days, so later sends ask for nothing. Nothing is signed for a token the router may already pull enough of
+   * days, so later sends ask for nothing. Nothing is signed for a token the router may already pull enough of. A
+   * smart account signs nothing: its allowance is a call in its batch, and "standing" unless this says "exact"
    */
   permit?: PermitMode;
 }

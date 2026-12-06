@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Address, PublicClient } from "viem";
+import { type Address, decodeFunctionData, type Hex, type PublicClient, parseAbi } from "viem";
 import { robinhood } from "viem/chains";
 import {
   Action,
@@ -137,6 +137,47 @@ test("nothing is signed for a token the router may already pull enough of", asyn
     assert.equal(signed.length, 1);
     assert.ok(signed[0]!.details.every((d) => d.nonce === 3));
   }
+});
+
+/** A smart account's send: the Permit2 allowances among the calls of its batch */
+async function smartSend(permit2: [bigint, number, number] | undefined, permit?: "exact" | "standing") {
+  const { client } = setup({ permit2 });
+  const batches: { to: Address; data: Hex }[][] = [];
+  const wallet = {
+    account: { address: ACCOUNT, type: "smart" },
+    chain: robinhood,
+    sendTransaction: async ({ calls }: { calls: { to: Address; data: Hex }[] }) => {
+      batches.push(calls);
+      return "0xsent";
+    },
+  } as unknown as TriptychWallet;
+  await client.execute(wallet, plan(), { permit });
+  const abi = parseAbi(["function approve(address token, address spender, uint160 amount, uint48 expiration)"]);
+  return batches[0]!
+    .filter((call) => call.to === deployment.external.permit2)
+    .map((call) => decodeFunctionData({ abi, data: call.data }).args);
+}
+
+test("a smart account's allowance is a call it pays for, so it is a standing one that later sends reuse", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const standing = await smartSend(undefined);
+  assert.deepEqual(
+    standing.map(([token, spender, amount]) => [token, spender, amount]),
+    [
+      [stable, deployment.contracts.router, MAX_PERMIT2_AMOUNT],
+      [weth, deployment.contracts.router, MAX_PERMIT2_AMOUNT],
+    ],
+  );
+  for (const [, , , expiration] of standing) assert.ok(Math.abs(expiration - (now + 30 * 86_400)) < 5);
+
+  // With one standing, the batch is the action alone
+  assert.deepEqual(await smartSend([MAX_PERMIT2_AMOUNT, now + 86_400, 7]), []);
+
+  const exact = await smartSend(undefined, "exact");
+  assert.deepEqual(
+    exact.map(([, , amount]) => amount),
+    [40n, 5n],
+  );
 });
 
 test("RouterPlan.pulls deduplicates tokens case-insensitively and exact permits clamp to uint160 max", async () => {
