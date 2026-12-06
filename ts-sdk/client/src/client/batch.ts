@@ -18,6 +18,24 @@ export function batched(publicClient: PublicClient): PublicClient {
   }) as PublicClient;
 }
 
+const flights = new WeakMap<object, Map<string, Promise<unknown>>>();
+
+/** A read shared by every caller who asks while it is in flight; nothing is kept once it answers */
+export function shared<T>(owner: object, key: string, read: () => Promise<T>): Promise<T> {
+  let inFlight = flights.get(owner);
+  if (!inFlight) {
+    inFlight = new Map<string, Promise<unknown>>();
+    flights.set(owner, inFlight);
+  }
+  const flying = inFlight;
+  let value = flying.get(key) as Promise<T> | undefined;
+  if (!value) {
+    value = read().finally(() => flying.delete(key));
+    flying.set(key, value);
+  }
+  return value;
+}
+
 const MAX_ONCE_ENTRIES = 1_024;
 const caches = new WeakMap<object, Map<string, Promise<unknown>>>();
 

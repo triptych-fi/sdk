@@ -140,23 +140,36 @@ export async function fablesAccountRewards(
   if (!address) return undefined;
   const { publicClient } = client;
   const stream = { address, abi: fablesEmissionStreamAbi } as const;
+  const streamKey = address.toLowerCase();
+  const id = BigInt(account);
   const firstUrl = typeof proofsUrl === "function" ? proofsUrl(account) : proofsUrl;
-  const [initialFile, count] = await Promise.all([
-    fetchProofs(firstUrl),
+  const kept = proofsKept.get(firstUrl);
+  // Two batched reads: the root count, the leaf's key and the file, then the latest root and what the leaf claimed
+  const [firstFile, count, key] = await Promise.all([
+    kept ?? fetchProofs(firstUrl),
     publicClient.readContract({ ...stream, functionName: "rootCount" }),
+    once(publicClient, `fablesLeafKey:${streamKey}:${id}`, () =>
+      publicClient.readContract({ ...stream, functionName: "keyOf", args: [0, id] }),
+    ),
   ]);
   if (count === 0n) return undefined;
-  const [root] = await publicClient.readContract({ ...stream, functionName: "rootAt", args: [count - 1n] });
-  let file = initialFile;
-  if (file.root.toLowerCase() !== root.toLowerCase() && typeof proofsUrl === "function") {
+  const [[root], claimed] = await Promise.all([
+    once(publicClient, `fablesRoot:${streamKey}:${count - 1n}`, () =>
+      publicClient.readContract({ ...stream, functionName: "rootAt", args: [count - 1n] }),
+    ),
+    publicClient.readContract({ ...stream, functionName: "claimedOf", args: [key] }),
+  ]);
+  const ofRoot = (file: ProofsFile) => file.root.toLowerCase() === root.toLowerCase();
+  let file = firstFile;
+  // The file kept is an earlier root's: Fables has posted another since
+  if (!ofRoot(file) && kept) file = await fetchProofs(firstUrl);
+  if (!ofRoot(file) && typeof proofsUrl === "function") {
     const retryUrl = proofsUrl(account, root);
     if (retryUrl !== firstUrl) file = await fetchProofs(retryUrl);
   }
-  if (file.root.toLowerCase() !== root.toLowerCase()) return undefined;
-  const id = BigInt(account);
+  if (!ofRoot(file)) return undefined;
+  keepProofs(firstUrl, file);
   const found = file.leaves.find((l) => l.kind === 0 && BigInt(l.id) === id);
-  const key = await publicClient.readContract({ ...stream, functionName: "keyOf", args: [0, id] });
-  const claimed = await publicClient.readContract({ ...stream, functionName: "claimedOf", args: [key] });
   const earned = found ? BigInt(found.cumulative) : claimed;
   return {
     earned,
@@ -208,13 +221,13 @@ export async function fablesSettlingShare(
   const adapter = { address: client.deployment.contracts.adapter, abi: fablesAdapterAbi } as const;
   const positionAccount =
     options.positionAccount ?? (await publicClient.readContract({ ...adapter, functionName: "accountOf", args: [id] }));
-  const settlement = await fablesSettlement(client, positionAccount, options.proofsUrl);
-  if (!settlement) return 0n;
   const positionManager = {
     address: client.deployment.contracts.positionManager,
     abi: triptychPositionManagerAbi,
   } as const;
-  const [units, total, [cutWad]] = await Promise.all([
+  // Read with the settlement, in its batch, and not after it: one request less each time a position is read again
+  const [settlement, units, total, [cutWad]] = await Promise.all([
+    fablesSettlement(client, positionAccount, options.proofsUrl),
     publicClient.readContract({ ...positionManager, functionName: "balanceOf", args: [account, id] }),
     publicClient.readContract({ ...positionManager, functionName: "totalSupply", args: [id] }),
     publicClient.readContract({
@@ -224,10 +237,24 @@ export async function fablesSettlingShare(
       args: [adapter.address],
     }),
   ]);
+  if (!settlement) return 0n;
   const afterCut = (amount: bigint) => amount - (amount * cutWad) / WAD;
   if (total > 0n) return afterCut((settlement.unclaimed * units) / total);
   const last = await publicClient.readContract({ ...adapter, functionName: "lastHolder", args: [id] });
   return sameToken(last, account) ? afterCut(settlement.unclaimed) : 0n;
+}
+
+const MAX_PROOFS_KEPT = 64;
+/** The proofs last read from each URL: Fables posts a root an hour, so a file is read again only once the chain names another */
+const proofsKept = new Map<string, ProofsFile>();
+
+function keepProofs(url: string, file: ProofsFile) {
+  proofsKept.delete(url);
+  if (proofsKept.size >= MAX_PROOFS_KEPT) {
+    const oldest = proofsKept.keys().next().value;
+    if (oldest !== undefined) proofsKept.delete(oldest);
+  }
+  proofsKept.set(url, file);
 }
 
 async function fetchProofs(url: string): Promise<ProofsFile> {

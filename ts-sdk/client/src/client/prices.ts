@@ -1,35 +1,39 @@
 import type { Address, ContractFunctionReturnType } from "viem";
 import { chainlinkAggregatorAbi, type triptychLensAbi } from "../abis";
+import { shared } from "./batch";
 import type { ClientContext } from "./context";
 import type { LastClose, UnpricedPosition } from "./types";
 
 type LensPosition = ContractFunctionReturnType<typeof triptychLensAbi, "view", "getPosition">;
 
 /**
+ * When `token`'s feed last answered, unix seconds. A page asks for a stock once per pair it is in and once as a
+ * market, all in the same moment: they share one read
+ */
+const lastAnswerAt = ({ publicClient, oracle }: ClientContext, token: Address): Promise<number> =>
+  shared(publicClient, `lastAnswerAt:${oracle.address.toLowerCase()}:${token.toLowerCase()}`, async () => {
+    const [aggregator] = await publicClient.readContract({ ...oracle, functionName: "feedOf", args: [token] });
+    const round = await publicClient.readContract({
+      address: aggregator,
+      abi: chainlinkAggregatorAbi,
+      functionName: "latestRoundData",
+    });
+    return Number(round[3]);
+  });
+
+/**
  * When each of `tokens`' feeds last answered, for the ones the lens flags `stale` (it prices them at that answer):
- * two batched reads, and none while every price is live
+ * two batched reads (every feed, then every round), and none while every price is live
  */
 export async function lastCloses(
-  { publicClient, oracle }: ClientContext,
+  ctx: ClientContext,
   tokens: readonly { token: Address; priceWad: bigint }[],
 ): Promise<Map<string, LastClose>> {
-  if (tokens.length === 0) return new Map();
-  // Every feed first, then every round: each step is one batch
-  const withFeeds = await Promise.all(
-    tokens.map(async (t) => ({
-      ...t,
-      feed: await publicClient.readContract({ ...oracle, functionName: "feedOf", args: [t.token] }),
-    })),
-  );
   const closes = await Promise.all(
-    withFeeds.map(async ({ token, priceWad, feed: [aggregator] }) => {
-      const round = await publicClient.readContract({
-        address: aggregator,
-        abi: chainlinkAggregatorAbi,
-        functionName: "latestRoundData",
-      });
-      return [token.toLowerCase(), { priceWad, updatedAt: Number(round[3]) }] as const;
-    }),
+    tokens.map(
+      async ({ token, priceWad }) =>
+        [token.toLowerCase(), { priceWad, updatedAt: await lastAnswerAt(ctx, token) }] as const,
+    ),
   );
   return new Map(closes);
 }

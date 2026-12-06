@@ -157,14 +157,23 @@ test("a Fables claim skips the settlement when the leaf is claimed, the file nam
   const posting = await claimRewards(claimClient(40n, `0x${"ef".repeat(32)}`, 0n), { account: ACCOUNT, id: 7n });
   assert.equal(posting.preview.settling, 0n);
 
+  // The file read above is the chain's root still: it isn't read again, so its host being down changes nothing
   serveProofs({}, false);
-  const offline = await claimRewards(claimClient(40n, ROOT, 0n), { account: ACCOUNT, id: 7n });
+  const kept = await claimRewards(claimClient(40n, ROOT, 0n), { account: ACCOUNT, id: 7n });
+  assert.ok(kept.preview.settling > 0n);
+  assert.deepEqual(kept.warnings, []);
+
+  const elsewhere = "https://offline.example/latest.json";
+  const offline = await claimRewards(claimClient(40n, ROOT, 0n), { account: ACCOUNT, id: 7n, proofsUrl: elsewhere });
   assert.equal(offline.preview.settling, 0n);
   assert.deepEqual(
     offline.warnings.map((w) => w.code),
     ["PROOFS_UNAVAILABLE"],
   );
-  await assert.rejects(claimRewards(claimClient(0n, ROOT, 0n), { account: ACCOUNT, id: 7n }), fails("NOTHING_TO_DO"));
+  await assert.rejects(
+    claimRewards(claimClient(0n, ROOT, 0n), { account: ACCOUNT, id: 7n, proofsUrl: elsewhere }),
+    fails("NOTHING_TO_DO"),
+  );
 });
 
 /** `claimClient` on a router that settles in the same call */
