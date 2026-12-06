@@ -132,7 +132,11 @@ export interface PoolLp {
   inRange?: number;
   /** What those in range hold now, at the pool's last price */
   inRangeUsd?: number;
-  /** Value now plus uncollected fees plus withdrawn plus collected fees less deposited */
+  /** Fables: FABLES earned on the pool's ranges since the first stake, claimed or not; missing from older servers */
+  rewardsFables?: number;
+  /** Their USD at DefiLlama's price; null while it can't be read, and then left out of the PnLs */
+  rewardsUsd?: number | null;
+  /** Value now plus uncollected fees and rewards plus withdrawn plus collected fees less deposited */
   pnlUsd: number;
   /** Against holding instead: value now plus all fees less the deposited tokens net of withdrawn ones at today's prices */
   lpPnlUsd?: number;
