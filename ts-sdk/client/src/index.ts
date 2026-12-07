@@ -267,6 +267,7 @@ export {
   type LiquidityCurve,
   type LpSort,
   type MarketPoint,
+  type MarketValuePoint,
   type PoolDay,
   type PoolLp,
   type PoolStats,

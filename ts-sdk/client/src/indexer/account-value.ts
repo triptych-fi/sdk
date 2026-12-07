@@ -5,6 +5,21 @@ export interface PositionValuePoint {
   /** A decimal string, as on a `Trade` */
   positionId: string;
   usd: number;
+  /**
+   * Its liquidity's value and what it owed: its leverage then is `sizeUsd / (sizeUsd - debtUsd)`. Absent on a point
+   * the indexer wrote before it kept them
+   */
+  sizeUsd?: number;
+  debtUsd?: number;
+}
+
+/** What is lent in one market inside a point, with the interest to that block */
+export interface MarketValuePoint {
+  /** The market's set: a deployment's `setKey`, as on a `LendEvent` */
+  deployment: string;
+  /** The token lent, lowercase */
+  asset: string;
+  usd: number;
 }
 
 /**
@@ -24,4 +39,6 @@ export interface AccountValuePoint {
   positions?: PositionValuePoint[];
   /** What is lent, with the interest to that block */
   lendingUsd: number;
+  /** What `lendingUsd` is made of, market by market. Empty or absent as `positions` is */
+  markets?: MarketValuePoint[];
 }
