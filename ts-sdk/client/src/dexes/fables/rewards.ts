@@ -3,7 +3,7 @@ import { uniswapV4StateViewAbi } from "../../abis";
 import type { BaseClient } from "../../client";
 import type { V4PoolKey } from "../types";
 import { v4PoolId } from "../uniswap-v4";
-import { type FablesPoolRewards, fablesPoolRewards } from "./emissions";
+import { type FablesPoolRewards, fablesPerWeek, fablesPoolRewards } from "./emissions";
 
 /**
  * Where Fables publishes each week's budget (`{week}.json`). It sends no CORS headers: an app in a browser passes its
@@ -100,4 +100,33 @@ export async function fablesPoolState(client: BaseClient, key: V4PoolKey): Promi
     client.publicClient.readContract({ ...stateView, functionName: "getLiquidity", args: [id] }),
   ]);
   return rewards && { ...rewards, id, sqrtPriceX96, tick, liquidity };
+}
+
+/** What `fablesPoolStateOf` takes of the indexer's `FablesPoolNow`: large numbers as decimal strings */
+export interface FablesPoolRead {
+  sqrtPriceX96: string;
+  tick: number;
+  liquidity: string;
+  claimFeeBps: number;
+  shareWad: string;
+  epoch: string;
+  budget: string;
+}
+
+/**
+ * The same state from the indexer's reading of the pool (`indexer.fablesPools()`), with no request to the chain: at
+ * most half a minute old, which a rate that moves once a week and an in-range depth read every few minutes allow
+ */
+export function fablesPoolStateOf(id: Hex, pool: FablesPoolRead): FablesPoolState {
+  const shareWad = BigInt(pool.shareWad);
+  return {
+    id,
+    sqrtPriceX96: BigInt(pool.sqrtPriceX96),
+    tick: pool.tick,
+    liquidity: BigInt(pool.liquidity),
+    perWeek: fablesPerWeek(BigInt(pool.budget), shareWad),
+    shareWad,
+    epoch: BigInt(pool.epoch),
+    claimFeeBps: pool.claimFeeBps,
+  };
 }

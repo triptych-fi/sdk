@@ -15,6 +15,7 @@ import {
   fablesAdapterAbi,
   fablesEmissionStreamAbi,
   fablesPoolRewards,
+  fablesPoolStateOf,
   fablesRouterSettles,
   fablesSettlement,
   fablesStakeable,
@@ -26,6 +27,7 @@ import {
   type TriptychWallet,
   type V4PoolKey,
 } from "../src/index";
+import type { FablesPoolNow } from "../src/indexer";
 
 const fails = (code: string) => (error: unknown) => error instanceof TriptychError && error.code === code;
 
@@ -277,6 +279,33 @@ test("fablesPoolRewards returns 0 emissions when ballotGate is zeroAddress", asy
   });
   const rewards = await fablesPoolRewards(client, ethKey);
   assert.deepEqual(rewards, { perWeek: 0n, shareWad: 0n, epoch: 0n, claimFeeBps: 1000 });
+});
+
+test("the indexer's reading of a pool makes the state the chain reads make", () => {
+  const id = `0x${"ab".repeat(32)}` as const;
+  // Typed as the indexer answers it: its extra fields (the swap fees) are left alone
+  const read: FablesPoolNow = {
+    sqrtPriceX96: (2n ** 96n).toString(),
+    tick: -120,
+    liquidity: "5000",
+    claimFeeBps: 1000,
+    shareWad: (25n * 10n ** 16n).toString(),
+    epoch: "9",
+    budget: (1_000n * 10n ** 18n).toString(),
+    fees: [3000, 4500],
+  };
+  const state = fablesPoolStateOf(id, read);
+  // A quarter of the week's 1,000 FABLES
+  assert.deepEqual(state, {
+    id,
+    sqrtPriceX96: 2n ** 96n,
+    tick: -120,
+    liquidity: 5_000n,
+    perWeek: 250n * 10n ** 18n,
+    shareWad: 25n * 10n ** 16n,
+    epoch: 9n,
+    claimFeeBps: 1000,
+  });
 });
 
 test("fablesPoolRewards reads the claim fee per pool, and hook-wide on a hook without that", async () => {

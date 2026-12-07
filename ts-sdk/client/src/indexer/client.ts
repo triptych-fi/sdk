@@ -5,6 +5,7 @@ import type { BadDebt, LendEvent, LenderFlow, MarketPoint } from "./lending";
 import type {
   Candle,
   CandleInterval,
+  FablesPoolNow,
   FablesStakedRange,
   LiquidityCurve,
   LpSort,
@@ -164,6 +165,15 @@ export function createIndexerClient(config: IndexerConfig) {
     fablesStaked: async () => {
       const byPool = await get<Record<string, FablesStakedRange[]>>("/fables/staked");
       return new Map(Object.entries(byPool).map(([id, ranges]) => [id.toLowerCase(), ranges]));
+    },
+
+    /**
+     * Every Fables pool as the indexer read it from the chain within the last half minute, by pool id (lowercase):
+     * one answer in place of the chain reads of `fablesPoolState` and the hooks' `currentFee` for each pool
+     */
+    fablesPools: async () => {
+      const byPool = await get<Record<string, FablesPoolNow>>("/fables/pools");
+      return new Map(Object.entries(byPool).map(([id, pool]) => [id.toLowerCase(), pool]));
     },
 
     /** One Fables pool's staked ranges */

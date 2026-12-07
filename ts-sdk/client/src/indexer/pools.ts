@@ -46,6 +46,27 @@ export interface FablesStakedRange {
   staked: string;
 }
 
+/**
+ * A Fables pool as the indexer read it from the chain a moment ago: its price, liquidity, claim fee, FABLES rate and
+ * swap fee. `fablesPoolStateOf` makes the `FablesPoolState` of it that `fablesPoolState` reads from the chain
+ */
+export interface FablesPoolNow {
+  /** As a decimal string */
+  sqrtPriceX96: string;
+  tick: number;
+  /** All the pool's liquidity in range, as a decimal string */
+  liquidity: string;
+  /** Fables' claim fee on unstaked LPs' swap fees, in bps */
+  claimFeeBps: number;
+  /** The pool's share of a week's FABLES (1e18-scaled, a decimal string) in the last settled week, `epoch` */
+  shareWad: string;
+  epoch: string;
+  /** The current week's FABLES for every pool together (base units, a decimal string) */
+  budget: string;
+  /** The swap fee now (pips), token0 for token1 and the other way; absent when the hook didn't answer */
+  fees?: [number, number];
+}
+
 /** One OHLC candle: `time` is the bucket start (unix seconds), prices are token1 per token0 */
 export interface Candle {
   time: number;

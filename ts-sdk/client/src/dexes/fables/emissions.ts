@@ -17,6 +17,9 @@ export interface FablesPoolRewards {
   claimFeeBps: number;
 }
 
+/** A pool's FABLES for the week: its share of the week's budget */
+export const fablesPerWeek = (budget: bigint, shareWad: bigint): bigint => (budget * shareWad) / 10n ** 18n;
+
 /**
  * A Fables pool's FABLES rate and claim fee. The share is the last checkpointed week's (Fables settles a week's votes
  * after it ends), the budget the current week's. Undefined on a chain without Fables' emission stream
@@ -45,5 +48,5 @@ export async function fablesPoolRewards(client: BaseClient, key: V4PoolKey): Pro
     publicClient.readContract({ ...voterContract, functionName: "emissionShareOf", args: [epoch, v4PoolId(key)] }),
     publicClient.readContract({ address, abi: fablesEmissionStreamAbi, functionName: "weeklyBudget", args: [week] }),
   ]);
-  return { perWeek: (budget * shareWad) / 10n ** 18n, shareWad, epoch, claimFeeBps };
+  return { perWeek: fablesPerWeek(budget, shareWad), shareWad, epoch, claimFeeBps };
 }

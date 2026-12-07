@@ -47,6 +47,22 @@ test("requests carry lowercase addresses and only the options given", async () =
   ]);
 });
 
+test("fablesPools keys each pool by its lowercase id", async () => {
+  const pool = {
+    sqrtPriceX96: "79228162514264337593543950336",
+    tick: -120,
+    liquidity: "5000",
+    claimFeeBps: 1000,
+    shareWad: "250000000000000000",
+    epoch: "9",
+    budget: "1000000000000000000000",
+    fees: [3000, 4500],
+  };
+  const { indexer, asked } = fake({ "/fables/pools": { "0xABC1": pool } });
+  assert.deepEqual([...(await indexer.fablesPools())], [["0xabc1", pool]]);
+  assert.deepEqual(asked, ["/fables/pools"]);
+});
+
 test("accountValues asks for one account or several as one line", async () => {
   const { indexer, asked } = fake({ "/account-value": [] });
   await indexer.accountValues(ACCOUNT);

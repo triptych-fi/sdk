@@ -179,7 +179,7 @@ const { priced } = await triptych.positionsOrUnpriced(account, ids); // live sta
 const flows = await indexer.flows(account); // PnL = value now + withdrawnUsd - depositedUsd
 ```
 
-Methods: `status`, `waitUntilIndexed`, `pools`, `candles`, `swaps`, `liquidity`, `poolLps`, `fablesStaked`,
+Methods: `status`, `waitUntilIndexed`, `pools`, `candles`, `swaps`, `liquidity`, `poolLps`, `fablesPools` (every Fables pool as the indexer read it from the chain), `fablesStaked`,
 `fablesPoolStaked`, `trades`, `flows`, `heldPositions`, `tradingAccounts` (the smart accounts a wallet owns), `lenders`, `lendEvents`, `accountValues` (net value through time, read from the chain at each point's block, with each position's value, size, debt, token prices and token ledger, and each lending market's value), `marketHistory`, `badDebt`, `protocolDays`, and `get(path, query)` for any
 other endpoint. Large amounts come as decimal strings (`BigInt(x)` them). Every method throws `TriptychError`
 `INDEXER_UNAVAILABLE` when the indexer cannot be reached, so a caller can fall back.
@@ -216,6 +216,16 @@ const stream = fablesStream(state, {
 });
 // fablesUsd: `fetchTokenPrices`. The APR is over the pool's in-range TVL, as Fables' own
 const apr = fablesPoolApr(stream, fablesUsd, pool?.activeTvlUsd);
+```
+
+`fablesPoolState` reads the chain three times in a row for each pool. An app that shows every Fables pool takes them
+all from the indexer in one answer, at most half a minute old, and reads the chain only for a pool it lacks:
+
+```ts
+import { fablesPoolStateOf } from "@triptych/sdk";
+
+const read = (await indexer.fablesPools().catch(() => undefined))?.get(id);
+const state = read ? fablesPoolStateOf(poolId, read) : await fablesPoolState(triptych, poolKey);
 ```
 
 An account's positions as one line, a position on a closed market, and how long a range held the price:
