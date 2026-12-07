@@ -1,3 +1,5 @@
+import type { PositionFlow } from "./positions";
+
 /** One position's value inside a point: its size less its debt (none below zero) plus the fees it is owed */
 export interface PositionValuePoint {
   /** The deployment's key, which is its exchange's ("uniswap-v3"), as on a `Trade` */
@@ -11,7 +13,21 @@ export interface PositionValuePoint {
    */
   sizeUsd?: number;
   debtUsd?: number;
+  /** Token0's and token1's USD price it was valued at. Absent on a point the indexer wrote before it kept them */
+  usd0?: number;
+  usd1?: number;
+  /**
+   * The holder's token ledger in the position as of the point's block: with the two prices, what holding those
+   * tokens was worth then (`tokenFlows` reads it as it reads a `PositionFlow`). Absent where the ledger moved after
+   * the block: the indexer keeps only its running total, so an older state can't be read back
+   */
+  ledger?: PositionLedger;
 }
+
+/** A position's token ledger: the fields of a `PositionFlow` that `tokenFlows` reads */
+export type PositionLedger = Required<
+  Pick<PositionFlow, "added0" | "added1" | "removed0" | "removed1" | "borrowedNet" | "borrowFees">
+>;
 
 /** What is lent in one market inside a point, with the interest to that block */
 export interface MarketValuePoint {

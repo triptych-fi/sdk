@@ -180,7 +180,7 @@ const flows = await indexer.flows(account); // PnL = value now + withdrawnUsd - 
 ```
 
 Methods: `status`, `waitUntilIndexed`, `pools`, `candles`, `swaps`, `liquidity`, `poolLps`, `fablesStaked`,
-`fablesPoolStaked`, `trades`, `flows`, `heldPositions`, `tradingAccounts` (the smart accounts a wallet owns), `lenders`, `lendEvents`, `accountValues` (net value through time, read from the chain at each point's block, with each position's value, size and debt and each lending market's value), `marketHistory`, `badDebt`, `protocolDays`, and `get(path, query)` for any
+`fablesPoolStaked`, `trades`, `flows`, `heldPositions`, `tradingAccounts` (the smart accounts a wallet owns), `lenders`, `lendEvents`, `accountValues` (net value through time, read from the chain at each point's block, with each position's value, size, debt, token prices and token ledger, and each lending market's value), `marketHistory`, `badDebt`, `protocolDays`, and `get(path, query)` for any
 other endpoint. Large amounts come as decimal strings (`BigInt(x)` them). Every method throws `TriptychError`
 `INDEXER_UNAVAILABLE` when the indexer cannot be reached, so a caller can fall back.
 

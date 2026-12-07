@@ -189,7 +189,7 @@ export interface TokenFlows {
  * Without it the fee is a cost, which is what a closed position's result must show
  */
 export function tokenFlows(
-  flow: PositionFlow,
+  flow: Pick<PositionFlow, "added0" | "added1" | "removed0" | "removed1" | "borrowedNet" | "borrowFees">,
   pair: { token0: Address; token1: Address },
   options: { excludeBorrowFees?: boolean } = {},
 ): TokenFlows | null {

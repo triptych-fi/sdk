@@ -273,6 +273,7 @@ export {
   type PoolStats,
   type PoolSwap,
   type PositionFlow,
+  type PositionLedger,
   type PositionValuePoint,
   type ProtocolDay,
   positionIds,
