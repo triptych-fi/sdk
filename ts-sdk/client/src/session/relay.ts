@@ -79,6 +79,22 @@ const ownCallGas = (
     .catch(() => 0n);
 
 /**
+ * The gas limit for a smart account's calls: the higher of `estimated` (a bundler's or a sponsor's number) and the
+ * chain's own estimate, raised by half. For a number that never passes through `sessionRelay`: a sponsor that answers
+ * with its own gas limits is not asked for an estimate (a compound ran out of gas that way: 478k given, 513k needed;
+ * tx 0x9ce103d8…, 2026-12-07)
+ */
+export const callGasLimitOf = async (
+  publicClient: PublicClient,
+  userOperation: UserOperationRpc,
+  entryPoint: Address,
+  estimated: bigint,
+): Promise<bigint> => {
+  const own = await ownCallGas(publicClient, userOperation, entryPoint);
+  return ((own > estimated ? own : estimated) * CALL_GAS_BUFFER_PCT) / 100n;
+};
+
+/**
  * A bundler's transport with three fixes, for a smart account's client (`bundlerTransport`). The calls' gas is the
  * higher of the bundler's estimate and the chain's, raised by half. An included action that reverted throws: its bundle
  * still succeeds, so nothing else would say so. A send whose answer was lost (a timeout, a dropped connection) is
@@ -142,9 +158,8 @@ export const sessionRelay = (
         if (args.method !== "eth_estimateUserOperationGas") return result;
         const estimate = result as { callGasLimit: Hex };
         const [userOperation, entryPoint] = args.params as [UserOperationRpc, Address];
-        const bundled = BigInt(estimate.callGasLimit);
-        const own = await ownCallGas(publicClient, userOperation, entryPoint);
-        return { ...estimate, callGasLimit: toHex(((own > bundled ? own : bundled) * CALL_GAS_BUFFER_PCT) / 100n) };
+        const raised = await callGasLimitOf(publicClient, userOperation, entryPoint, BigInt(estimate.callGasLimit));
+        return { ...estimate, callGasLimit: toHex(raised) };
       }) as Request,
     };
   };

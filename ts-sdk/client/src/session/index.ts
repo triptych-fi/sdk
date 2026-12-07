@@ -2,6 +2,7 @@ export { decodeApproval, encodeApproval, type SessionApproval } from "./approval
 export { createSessionKey, type SessionKeyStatus, sessionKeyStatus, validationId } from "./key";
 export { keyRelay } from "./key-relay";
 export {
+  callGasLimitOf,
   type IncludedAction,
   isSponsorshipRefusal,
   NO_POLICY_MATCH,

@@ -18,6 +18,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { robinhood } from "viem/chains";
 import { TriptychError } from "../src";
 import {
+  callGasLimitOf,
   createSessionKey,
   createSessionWallet,
   decodeApproval,
@@ -152,6 +153,17 @@ test("the calls' gas is the higher of the bundler's estimate and the chain's, ra
     callGasLimit: Hex;
   };
   assert.equal(BigInt(high.callGasLimit), 600_000n);
+});
+
+test("a sponsor's own gas number for the calls gets the same margin", async () => {
+  const chain = (ownGas: bigint) => ({ estimateGas: async () => ownGas }) as unknown as PublicClient;
+  const op = { sender: ACCOUNT, callData: "0x" as Hex };
+  // The compound of 2026-12-07: the sponsor said 485,073 and the calls needed 513,476
+  assert.equal(await callGasLimitOf(chain(516_994n), op, ACCOUNT, 485_073n), 775_491n);
+  assert.equal(await callGasLimitOf(chain(100n), op, ACCOUNT, 400_000n), 600_000n);
+  // The chain's estimate failed: the sponsor's number, raised
+  const failing = { estimateGas: () => Promise.reject(new Error("no")) } as unknown as PublicClient;
+  assert.equal(await callGasLimitOf(failing, op, ACCOUNT, 400_000n), 600_000n);
 });
 
 test("an included action that reverted throws REVERTED_ON_CHAIN with its transaction, not a hash that reads as done", async () => {
