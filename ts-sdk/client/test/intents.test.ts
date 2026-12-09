@@ -30,6 +30,7 @@ import {
   createTriptychClient,
   encodeV3Route,
   getDeployment,
+  getDeployments,
   intentTools,
   leftover,
   liquidate,
@@ -164,6 +165,10 @@ function mock(
     feesOwed: () => over.fees ?? [0n, 0n],
     slot0: () => [poolSqrtPriceX96],
     tickSpacing: () => 60,
+    // A Uniswap v4 or Fables pool: its price, its hook's fee, and the Fables adapter taking the hook
+    getSlot0: () => [poolSqrtPriceX96, 0, 0, 0],
+    currentFee: () => 3000,
+    isHook: () => true,
     positions: () => [POOL, -197400, -195360],
     fee: () => 3000,
     // Permit2's allowance (user, token, spender) is a tuple; a token's (owner, spender) is one number. No Permit2 here
@@ -171,7 +176,7 @@ function mock(
     isOperator: () => over.operator ?? false,
     balanceOf: () => over.balance ?? 10n ** 30n,
     getPosition: () => held,
-    getPositions: () => [held],
+    getPositions: ([, ids]) => (ids as readonly bigint[]).map((id) => ({ ...held, id })),
     getLender: () => [lent],
     convertToShares: ([, assets]) => ((assets as bigint) * 9n) / 10n,
     // The 0.05% tier pays the most; the others answer too
@@ -213,6 +218,13 @@ const args: OpenPositionArgs = {
   account: ACCOUNT,
 };
 const fails = (code: string) => (error: unknown) => error instanceof TriptychError && error.code === code;
+/** `createTriptychClient` for Core over the same fixtures: every DEX's contracts answer alike */
+const coreClient = (over: Parameters<typeof mock>[0] = {}, account?: Address) =>
+  createTriptychClient({
+    publicClient: mock(over).client.publicClient,
+    deployments: getDeployments(robinhood.id),
+    wallet: account && wallet(account),
+  });
 
 test("openPosition builds the plan the flows build for the same inputs", async () => {
   const open = await openPosition(mock().client, args);
@@ -382,12 +394,76 @@ test("a client made with a wallet sends with it; without one, send asks for it",
 });
 
 test("createTriptychClient takes the account from its wallet, and refuses an owner's intent with neither", async () => {
-  const { publicClient } = mock({ fees: [7n, 9n], held: false }).client;
-  const triptych = createTriptychClient({ publicClient, deployment, wallet: wallet(ACCOUNT) });
+  const triptych = coreClient({ fees: [7n, 9n], held: false }, ACCOUNT);
   const fees = await triptych.collectLeftoverFees({ id: 42n });
   assert.equal(await fees.send(), "0xdirect");
-  const bare = createTriptychClient({ publicClient, deployment });
-  assert.throws(() => bare.collectLeftoverFees({ id: 42n }), fails("INVALID_INPUT"));
+  const bare = coreClient({ fees: [7n, 9n], held: false });
+  await assert.rejects(bare.collectLeftoverFees({ id: 42n }), fails("INVALID_INPUT"));
+});
+
+test("createTriptychClient is one client for a set: Core by default, its DEXes in the order they were added", () => {
+  const triptych = coreClient();
+  assert.deepEqual(triptych.set, { key: "core", name: "Core", isolated: false });
+  assert.deepEqual(
+    triptych.deployments.map((d) => d.key),
+    ["uniswap-v3", "uniswap-v4", "fables"],
+  );
+  assert.equal(triptych.external.weth, weth);
+  assert.equal(triptych.dex("fables").deployment.key, "fables");
+  assert.throws(() => triptych.dex("unknown"), fails("INVALID_INPUT"));
+
+  const { publicClient } = mock().client;
+  const solo = { ...deployment, set: "Solo", setKey: "solo", isolated: true };
+  const isolated = createTriptychClient({ publicClient, deployments: [solo], set: "solo" });
+  assert.deepEqual(isolated.set, { key: "solo", name: "Solo", isolated: true });
+  assert.throws(() => createTriptychClient({ publicClient, deployments: [solo] }), fails("INVALID_INPUT"));
+  // No chain on the public client and no deployments: nothing says where to look
+  assert.throws(() => createTriptychClient({ publicClient }), fails("INVALID_INPUT"));
+});
+
+test("an open goes to the DEX its pool names, and a Fables pool opened unstaked to Uniswap v4", async () => {
+  const triptych = coreClient();
+  const routerOf = (key: string) => getDeployment(robinhood.id, key)!.contracts.router;
+  const sentTo = async (prepared: { calls: () => Promise<readonly { to: Address }[]> }) =>
+    (await prepared.calls()).at(-1)!.to;
+  const { pool: _, ...open } = args;
+
+  const v3 = await triptych.openPosition({ ...open, pool: { dex: "uniswap-v3", fee: 3000 } });
+  assert.deepEqual(v3.plan.encode(), (await openPosition(mock().client, args)).plan.encode());
+  assert.equal(await sentTo(v3), routerOf("uniswap-v3"));
+
+  const v4 = await triptych.openPosition({ ...open, pool: { dex: "uniswap-v4", fee: 3000, tickSpacing: 60 } });
+  assert.equal(await sentTo(v4), routerOf("uniswap-v4"));
+
+  const fablesPool = { dex: "fables", hooks: POOL, tickSpacing: 60 } as const;
+  const staked = await triptych.openPosition({ ...open, pool: fablesPool });
+  assert.equal(await sentTo(staked), routerOf("fables"));
+  const unstaked = await triptych.openPosition({ ...open, pool: fablesPool, stake: false });
+  assert.equal(await sentTo(unstaked), routerOf("uniswap-v4"));
+});
+
+test("a call on a position goes to the DEX in its id's top byte, and positions read across DEXes keep their order", async () => {
+  const triptych = coreClient();
+  const onV4 = (1n << 248n) | 7n;
+  assert.equal((await triptych.dexOfPosition(7n)).deployment.key, "uniswap-v3");
+  assert.equal((await triptych.dexOfPosition(onV4)).deployment.key, "uniswap-v4");
+  await assert.rejects(triptych.dexOfPosition((9n << 248n) | 1n), fails("INVALID_INPUT"));
+
+  const ids = [onV4, 7n, (2n << 248n) | 2n];
+  assert.deepEqual(
+    (await triptych.positions(ACCOUNT, ids)).map((p) => p.id),
+    ids,
+  );
+  const { priced, unpriced } = await triptych.positionsOrUnpriced(ACCOUNT, ids);
+  assert.equal(priced.length, 3);
+  assert.equal(unpriced.length, 0);
+  assert.equal((await triptych.position(ACCOUNT, 7n)).id, 7n);
+
+  const close = await triptych.closePosition({ account: ACCOUNT, id: 7n });
+  assert.deepEqual(
+    close.plan.encode(),
+    (await closePosition(mock().client, { account: ACCOUNT, id: 7n })).plan.encode(),
+  );
 });
 
 test("the account sends the native ETH of its own intent", async () => {
@@ -799,7 +875,11 @@ test("every intent is a tool, and a tool call's JSON prepares the same thing as 
 
   const typed = await openPosition(mock().client, args);
   const json = JSON.parse(JSON.stringify(args, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
-  const called = await prepareIntent(mock().client, "openPosition", { ...json, margin: [json.margin].flat() });
+  const called = await prepareIntent(coreClient(), "openPosition", {
+    ...json,
+    pool: { dex: "uniswap-v3", fee: 3000 },
+    margin: [json.margin].flat(),
+  });
   assert.deepEqual(called.plan!.encode(), typed.plan.encode());
 
   const out = preparedToJson(called);
@@ -807,9 +887,9 @@ test("every intent is a tool, and a tool call's JSON prepares the same thing as 
   assert.equal((out.preview as { liquidity: string }).liquidity, typed.preview.liquidity.toString());
   assert.equal(out.actions, typed.plan.encode().actions);
 
-  const all = await prepareIntent(mock().client, "repay", { account: ACCOUNT, id: "7", repay: "all" });
+  const all = await prepareIntent(coreClient(), "repay", { account: ACCOUNT, id: "7", repay: "all" });
   assert.equal((all.preview as { after: { debt1: bigint } }).after.debt1, 0n);
-  const some = await prepareIntent(mock().client, "repay", {
+  const some = await prepareIntent(coreClient(), "repay", {
     account: ACCOUNT,
     id: 7,
     repay: [{ token: stable, amount: "500000000" }],
@@ -822,49 +902,58 @@ test("a tool call that is malformed says where", async () => {
   const openTool = intentTools.find((t) => t.name === "openPosition")!;
   assert.equal(openTool.inputSchema.properties?.slippageBps?.maximum, 2000);
 
-  await assert.rejects(prepareIntent(mock().client, "mintMoney", {}), fails("INVALID_INPUT"));
-  await assert.rejects(prepareIntent(mock().client, "closePosition", { account: ACCOUNT }), at("closePosition.id"));
+  await assert.rejects(prepareIntent(coreClient(), "mintMoney", {}), fails("INVALID_INPUT"));
+  const open = { pair: { token0: stable, token1: weth }, range: { lowerPrice: 2700, upperPrice: 3300 }, margin: [] };
   await assert.rejects(
-    prepareIntent(mock().client, "closePosition", { account: ACCOUNT, id: "7.5" }),
+    prepareIntent(coreClient(), "openPosition", { ...open, pool: { fee: 3000 } }),
+    at("openPosition.pool.dex"),
+  );
+  await assert.rejects(
+    prepareIntent(coreClient(), "openPosition", { ...open, pool: { dex: "sushi", fee: 3000 } }),
+    at("openPosition.pool.dex"),
+  );
+  await assert.rejects(prepareIntent(coreClient(), "closePosition", { account: ACCOUNT }), at("closePosition.id"));
+  await assert.rejects(
+    prepareIntent(coreClient(), "closePosition", { account: ACCOUNT, id: "7.5" }),
     at("closePosition.id"),
   );
   await assert.rejects(
-    prepareIntent(mock().client, "closePosition", { account: "not-an-address", id: "7" }),
+    prepareIntent(coreClient(), "closePosition", { account: "not-an-address", id: "7" }),
     (e: unknown) =>
       at("closePosition.account")(e) &&
       (e as TriptychError).message.includes("0x address") &&
       (e as TriptychError).details.pattern === "^0x[0-9a-fA-F]{40}$",
   );
   await assert.rejects(
-    prepareIntent(mock().client, "closePosition", { account: ACCOUNT, id: "7", receiveNative: "false" }),
+    prepareIntent(coreClient(), "closePosition", { account: ACCOUNT, id: "7", receiveNative: "false" }),
     at("closePosition.receiveNative"),
   );
   await assert.rejects(
-    prepareIntent(mock().client, "closePosition", { account: ACCOUNT, id: "7", slippageBps: 2001 }),
+    prepareIntent(coreClient(), "closePosition", { account: ACCOUNT, id: "7", slippageBps: 2001 }),
     at("closePosition.slippageBps"),
   );
   await assert.rejects(
-    prepareIntent(mock().client, "closePosition", { account: ACCOUNT, id: "7", extra: true }),
+    prepareIntent(coreClient(), "closePosition", { account: ACCOUNT, id: "7", extra: true }),
     at("closePosition.extra"),
   );
   await assert.rejects(
-    prepareIntent(mock().client, "removeMargin", { account: ACCOUNT, id: "7", fraction: 0 }),
+    prepareIntent(coreClient(), "removeMargin", { account: ACCOUNT, id: "7", fraction: 0 }),
     at("removeMargin.fraction"),
   );
   await assert.rejects(
-    prepareIntent(mock().client, "removeMargin", { account: ACCOUNT, id: "7", fraction: 1.5 }),
+    prepareIntent(coreClient(), "removeMargin", { account: ACCOUNT, id: "7", fraction: 1.5 }),
     at("removeMargin.fraction"),
   );
   await assert.rejects(
-    prepareIntent(mock().client, "setLeverage", { account: ACCOUNT, id: "7", leverage: 0.5 }),
+    prepareIntent(coreClient(), "setLeverage", { account: ACCOUNT, id: "7", leverage: 0.5 }),
     at("setLeverage.leverage"),
   );
   await assert.rejects(
-    prepareIntent(mock().client, "setLeverage", { account: ACCOUNT, id: "7", leverage: 2, borrow: "other" }),
+    prepareIntent(coreClient(), "setLeverage", { account: ACCOUNT, id: "7", leverage: 2, borrow: "other" }),
     at("setLeverage.borrow"),
   );
   await assert.rejects(
-    prepareIntent(mock().client, "repay", { account: ACCOUNT, id: "7", repay: "some" }),
+    prepareIntent(coreClient(), "repay", { account: ACCOUNT, id: "7", repay: "some" }),
     at("repay.repay"),
   );
 });
@@ -933,9 +1022,9 @@ test("batched preserves cacheTime and raises multicall batchSize to 16 KiB", () 
 
 test("prepareIntent rejects null array items with INVALID_INPUT and preparedToJson includes approval spender", async () => {
   await assert.rejects(
-    prepareIntent(mock().client, "openPosition", {
+    prepareIntent(coreClient(), "openPosition", {
       pair: { token0: stable, token1: weth },
-      pool: { fee: 3000 },
+      pool: { dex: "uniswap-v3", fee: 3000 },
       range: { lowerPrice: 2700, upperPrice: 3300 },
       margin: [null],
       account: ACCOUNT,

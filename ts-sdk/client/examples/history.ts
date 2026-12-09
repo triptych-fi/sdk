@@ -14,7 +14,8 @@ const [{ priced, unpriced }, flows, trades] = await Promise.all([
 ]);
 
 for (const p of priced) {
-  const flow = flows.find((f) => f.deployment === triptych.deployment.key && f.positionId === String(p.id));
+  // A position's id is its own across the set's DEXes: the DEX is in its top byte
+  const flow = flows.find((f) => f.positionId === String(p.id));
   const equity = Number(p.collateralUsdWad - p.debtUsdWad) / 1e18;
   const pnl = flow ? equity + flow.withdrawnUsd - flow.depositedUsd : undefined;
   console.log(

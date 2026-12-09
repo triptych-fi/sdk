@@ -1,21 +1,25 @@
 # @triptych/sdk
 
 > TypeScript SDK for Triptych, a lending protocol where DEX liquidity positions (Uniswap v3, Uniswap v4, Fables) are
-> collateral that borrows from the same deployment's lending markets. Built on viem. One function per user action;
+> collateral that borrows from its set's lending markets. Built on viem. One function per user action;
 > every function prepares first and signs nothing.
 
 ## Mental model
 
-- A **deployment** is one DEX on one chain (`getDeployment(chainId, "uniswap-v3" | "uniswap-v4" | "fables")`). A client
-  is bound to one deployment. Positions of different deployments are separate. So are their lending markets, unless
-  the deployments share a set (`isolated: false`, same `marketManager`): Uniswap v3 and v4 borrow from the same Core
-  markets.
-  The indexer files a position's rows under the deployment's `key` and a market's rows (lenders, history, bad debt)
-  under its `setKey` ("core" for both).
+- A **set** is one lending pool and the DEXes that borrow from it. **Core** is the shared one: Uniswap v3, Uniswap v4
+  and Fables ("uniswap-v3" | "uniswap-v4" | "fables"). An isolated set has one DEX for good.
+- `createTriptychClient({ publicClient, wallet })` is one client for a set on `publicClient`'s chain (Core unless
+  `set` names another). There is no address to look up: an open finds its DEX from `pool.dex`, a call on a position
+  from the position's id, and lending and swaps belong to the set. `triptych.dex("fables")` is one DEX's own client,
+  for the functions that take a client first (`resolvePool`, `poolRangeApr`, …) and for `execute` with your own plan;
+  `await triptych.dexOfPosition(id)` is the one a position is on.
+- A **deployment** is one DEX's contracts in a set (`triptych.deployments`). The indexer files a position's rows
+  under the deployment's `key` ("uniswap-v3") and a market's rows (lenders, history, bad debt) under its `setKey`
+  ("core").
 - A **position** is concentrated liquidity in a price range plus up to two debts. Its id is a bigint; in a shared
   set its top byte is the DEX's index (`positionAdapterIndex(id)`), so show `positionNumber(id)`. Leverage is
   position size over margin (size less debt). Health above 1e18 is safe; under it, anyone can liquidate.
-- The client can hold the wallet: `createTriptychClient({ publicClient, wallet, deployment })`. It then sends with it,
+- The client can hold the wallet (`wallet` is optional). It then sends with it,
   and every intent's `account` defaults to its address. Without one it reads and prepares; pass `account` to the
   intent and the wallet to `send(wallet)` or `execute(wallet)`.
 - An **intent** is one user action. Every intent returns
@@ -34,10 +38,11 @@
 
 ```ts
 import { createPublicClient, createWalletClient, http } from "viem";
-import { createTriptychClient, getDeployment } from "@triptych/sdk";
+import { createTriptychClient } from "@triptych/sdk";
 
-const publicClient = createPublicClient({ chain, transport: http(rpcUrl) });
-const triptych = createTriptychClient({ publicClient, deployment: getDeployment(chain.id, "uniswap-v4")! });
+const publicClient = createPublicClient({ chain, transport: http(rpcUrl) }); // `chain` is required: it picks the addresses
+const triptych = createTriptychClient({ publicClient });
+const { weth, stable } = triptych.external; // the chain's WETH and dollar token
 ```
 
 Reads are batched through Multicall3 automatically. Preparing an intent takes two to four RPC requests.
@@ -46,7 +51,7 @@ Reads are batched through Multicall3 automatically. Preparing an intent takes tw
 
 | Function | Arguments | Does |
 |---|---|---|
-| `openPosition` | `pair, pool, range, margin, leverage?, borrow?, swap?, slippageBps?, account?` | Opens a leveraged position |
+| `openPosition` | `pair, pool, range, margin, leverage?, borrow?, swap?, stake?, slippageBps?, account?` | Opens a leveraged position |
 | `closePosition` | `account, id, slippageBps?` | Closes it and repays its debts |
 | `addMargin` | `account, id, margin` | Adds margin: lower leverage |
 | `removeMargin` | `account, id, fraction` | Takes margin out: higher leverage |
@@ -61,19 +66,25 @@ Reads are batched through Multicall3 automatically. Preparing an intent takes tw
 | `supply` | `asset, amount, account?` | Lends a token |
 | `withdraw` | `account, asset, amount` (`"all"` or amount) | Takes a deposit back |
 
-Each is a method of the client (`triptych.openPosition(args)`) and a standalone function
-(`openPosition(triptych, args)`).
+Each is a method of the client (`triptych.openPosition(args)`), which is all an agent needs. Each is also a
+standalone function taking one DEX's client first (`closePosition(triptych.dex("uniswap-v3"), args)`).
 
 ```ts
 const open = await triptych.openPosition({
   pair: { token0: usdg, token1: weth }, // any order
-  pool: { fee: 500, tickSpacing: 10 }, // v3: fee. v4: fee + tickSpacing. Fables: hooks + tickSpacing
+  pool: { dex: "uniswap-v4", fee: 500, tickSpacing: 10 }, // `dex` is required; the other fields name the pool there
   range: { lowerPrice: 1800, upperPrice: 2300, quote: usdg }, // or { tickLower, tickUpper }
   margin: { token: usdg, amount: 100_000000n }, // token units: USDG has 6 decimals
   leverage: 3,
 });
 if (open.warnings.length === 0) await open.execute();
 ```
+
+`pool` by DEX: `{ dex: "uniswap-v3", fee }`, `{ dex: "uniswap-v4", fee, tickSpacing }` (plus `hooks` for a hooked
+pool), `{ dex: "fables", hooks, tickSpacing }`. `fee` is in hundredths of a basis point (3000 = 0.30%).
+
+`stake` (optional) is for a Fables pool: FABLES instead of the pool's swap fees, default true. `stake: false` opens
+the same pool through Uniswap v4 for its swap fees, and that position can't be staked later. Ignored on Uniswap.
 
 ## Aggregators (optional)
 
@@ -104,7 +115,7 @@ browser: use the proxies in `@triptych/sdk/proxy`. Every aggregator is pinned to
 Every failure is a `TriptychError` with a stable `code`, a `message` and JSON-safe `details`. Match on `code`.
 
 - `INVALID_INPUT`, `INVALID_RANGE`: fix the arguments.
-- `POOL_NOT_FOUND`, `PAIR_NOT_LISTED`: this deployment cannot do it; try another pool or deployment.
+- `POOL_NOT_FOUND`, `PAIR_NOT_LISTED`: this DEX cannot do it; try another pool or another `pool.dex`.
 - `UNPRICED`: the oracle has no fresh price for `details.token` (stock tokens outside market hours). Only
   `closePosition` works on such a position.
 - `POSITION_NOT_FOUND`, `NOTHING_TO_DO`: nothing to act on.
@@ -183,7 +194,7 @@ const wallet = await createSessionWallet({
   publicClient, // its chain is the one traded on
   session, // the trp1: line
 });
-const triptych = createTriptychClient({ publicClient, wallet, deployment });
+const triptych = createTriptychClient({ publicClient, wallet });
 ```
 
 - Every intent's `account` is the user's smart account. The key may call Triptych's contracts only, until its expiry,

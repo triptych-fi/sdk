@@ -1,7 +1,7 @@
-import type { BaseClient } from "../client";
 import { TriptychError } from "../errors";
 import type { Prepared } from "../intents";
 import type { RouterPlan } from "../router";
+import type { TriptychClient } from "../triptych";
 import { tools } from "./tools";
 import { fromJson } from "./validate";
 
@@ -17,11 +17,13 @@ import { fromJson } from "./validate";
  * @throws TriptychError `INVALID_INPUT` for an unknown intent or malformed arguments, and whatever the intent throws
  */
 export async function prepareIntent(
-  client: BaseClient,
+  triptych: TriptychClient,
   name: string,
   args: unknown,
 ): Promise<Prepared<unknown, RouterPlan | undefined>> {
   const found = tools.find((t) => t.name === name);
   if (!found) throw new TriptychError("INVALID_INPUT", `There is no intent named ${name}`, { name });
-  return found.prepare(client, fromJson(found.inputSchema, args ?? {}, name) as never);
+  // Each tool is named after the client's own method
+  const prepare = triptych[found.name] as (args: never) => Promise<Prepared<unknown, RouterPlan | undefined>>;
+  return prepare(fromJson(found.inputSchema, args ?? {}, name) as never);
 }

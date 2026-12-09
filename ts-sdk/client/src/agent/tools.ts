@@ -1,22 +1,3 @@
-import type { BaseClient } from "../client";
-import type { Prepared } from "../intents";
-import {
-  addMargin,
-  claimRewards,
-  closePosition,
-  collectFees,
-  collectLeftoverFees,
-  compound,
-  liquidate,
-  openPosition,
-  removeMargin,
-  repay,
-  setLeverage,
-  supply,
-  switchDebt,
-  withdraw,
-} from "../intents";
-import type { RouterPlan } from "../router";
 import {
   address,
   amount,
@@ -31,17 +12,10 @@ import {
   UNITS,
 } from "./schema";
 
-type Preparer = (client: BaseClient, args: never) => Promise<Prepared<unknown, RouterPlan | undefined>>;
-const tool = <A>(
-  name: string,
-  description: string,
-  inputSchema: JsonSchema,
-  prepare: (client: BaseClient, args: A) => Promise<Prepared<unknown, RouterPlan | undefined>>,
-) => ({
+const tool = <Name extends string>(name: Name, description: string, inputSchema: JsonSchema) => ({
   name,
   description,
   inputSchema,
-  prepare: prepare as Preparer,
 });
 
 export const tools = /*#__PURE__*/ (() =>
@@ -58,6 +32,12 @@ export const tools = /*#__PURE__*/ (() =>
           ),
           pool: object(
             {
+              dex: {
+                type: "string",
+                enum: ["uniswap-v3", "uniswap-v4", "fables"],
+                description:
+                  "The DEX the pool is on. It decides which of fee, tickSpacing and hooks name the pool: uniswap-v3 { fee }, uniswap-v4 { fee, tickSpacing }, fables { hooks, tickSpacing }",
+              },
               fee: {
                 type: "integer",
                 description: "The pool's fee in hundredths of a basis point (3000 = 0.30%). Uniswap v3 and v4",
@@ -67,8 +47,8 @@ export const tools = /*#__PURE__*/ (() =>
                 "Fables (required) and Uniswap v4: the pool's hooks contract (default: none on Uniswap v4)",
               ),
             },
-            [],
-            "Which of the DEX's pools for the pair",
+            ["dex"],
+            "Which pool of the pair, on which DEX",
           ),
           range: {
             description: "The price range, by ticks or by prices",
@@ -113,10 +93,14 @@ export const tools = /*#__PURE__*/ (() =>
           slippageBps,
           account: address("The wallet that will send: checks its balance and approvals"),
           payNative,
+          stake: {
+            type: "boolean",
+            description:
+              "A Fables pool: earn FABLES instead of the pool's swap fees. Default true; false opens the same pool through Uniswap v4 for its swap fees, and that position can't be staked later. Ignored on Uniswap",
+          },
         },
         ["pair", "pool", "range", "margin"],
       ),
-      openPosition,
     ),
     tool(
       "closePosition",
@@ -129,7 +113,6 @@ export const tools = /*#__PURE__*/ (() =>
         },
         ["account", "id"],
       ),
-      closePosition,
     ),
     tool(
       "addMargin",
@@ -144,7 +127,6 @@ export const tools = /*#__PURE__*/ (() =>
         },
         ["account", "id", "margin"],
       ),
-      addMargin,
     ),
     tool(
       "removeMargin",
@@ -162,7 +144,6 @@ export const tools = /*#__PURE__*/ (() =>
         },
         ["account", "id", "fraction"],
       ),
-      removeMargin,
     ),
     tool(
       "repay",
@@ -182,7 +163,6 @@ export const tools = /*#__PURE__*/ (() =>
         },
         ["account", "id", "repay"],
       ),
-      repay,
     ),
     tool(
       "setLeverage",
@@ -197,7 +177,6 @@ export const tools = /*#__PURE__*/ (() =>
         },
         ["account", "id", "leverage"],
       ),
-      setLeverage,
     ),
     tool(
       "switchDebt",
@@ -211,19 +190,16 @@ export const tools = /*#__PURE__*/ (() =>
         },
         ["account", "id", "from"],
       ),
-      switchDebt,
     ),
     tool(
       "collectFees",
       "Prepare paying a position's earned swap fees to its owner.",
       object(position, ["account", "id"]),
-      collectFees,
     ),
     tool(
       "compound",
       "Prepare adding a position's earned swap fees to its own liquidity.",
       object({ ...position, slippageBps }, ["account", "id"]),
-      compound,
     ),
     tool(
       "claimRewards",
@@ -239,13 +215,11 @@ export const tools = /*#__PURE__*/ (() =>
         },
         ["account", "id"],
       ),
-      claimRewards,
     ),
     tool(
       "collectLeftoverFees",
       "Prepare paying the swap fees an account is still owed from a position it no longer holds, after a liquidation took its units. List those positions with the indexer's liquidatedPositions.",
       object(position, ["account", "id"]),
-      collectLeftoverFees,
     ),
     tool(
       "liquidate",
@@ -260,7 +234,6 @@ export const tools = /*#__PURE__*/ (() =>
         },
         ["borrower", "id"],
       ),
-      liquidate,
     ),
     tool(
       "supply",
@@ -274,7 +247,6 @@ export const tools = /*#__PURE__*/ (() =>
         },
         ["asset", "amount"],
       ),
-      supply,
     ),
     tool(
       "withdraw",
@@ -291,7 +263,6 @@ export const tools = /*#__PURE__*/ (() =>
         },
         ["account", "asset", "amount"],
       ),
-      withdraw,
     ),
   ] as const)();
 

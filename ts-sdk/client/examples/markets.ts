@@ -1,4 +1,4 @@
-// What can be lent and borrowed in this deployment, and what an account has lent
+// What can be lent and borrowed in the Core set, and what an account has lent
 import { formatUnits } from "viem";
 import { account, triptych } from "./setup";
 

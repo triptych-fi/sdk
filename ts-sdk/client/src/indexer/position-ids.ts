@@ -1,13 +1,12 @@
 import * as core from "@triptych/sdk-core";
 import type { Address } from "viem";
-import { type BaseClient, loadCore } from "../client";
+import { type BaseClient, loadCore, type TriptychDeployment } from "../client";
 import type { IndexerClient } from "./client";
 
 /**
- * The ids of the positions `account` holds in `client`'s deployment, which the chain cannot list. First waits for the
+ * The ids of the positions `account` holds in `client`'s set, which the chain cannot list: every DEX's for
+ * `createTriptychClient`'s client, one DEX's for that DEX's own client (`triptych.dex(key)`). First waits for the
  * indexer to reach the chain's head (up to `timeoutMs`, default 10,000), so a position opened a moment ago is there.
- * In a set several DEXes share (Core) only the client's own DEX's positions are returned: another DEX's are read
- * through that DEX's client.
  * Read their live state with `client.positionsOrUnpriced(account, ids)`.
  *
  * @example
@@ -18,16 +17,18 @@ import type { IndexerClient } from "./client";
  */
 export async function positionIds(
   indexer: IndexerClient,
-  client: BaseClient,
+  client: Pick<BaseClient, "publicClient"> &
+    ({ deployment: TriptychDeployment } | { deployments: readonly TriptychDeployment[] }),
   account: Address,
   options: { timeoutMs?: number } = {},
 ): Promise<bigint[]> {
   const head = await client.publicClient.getBlockNumber({ cacheTime: 0 }).catch(() => 0n);
   await Promise.all([indexer.waitUntilIndexed(head, options), loadCore()]);
-  const { adapterIndex, contracts } = client.deployment;
-  const positionManager = contracts.positionManager.toLowerCase();
+  const deployments = "deployments" in client ? client.deployments : [client.deployment];
+  const positionManagers = deployments.map((d) => d.contracts.positionManager.toLowerCase());
+  const adapterIndexes = deployments.map((d) => d.adapterIndex);
   return (await indexer.heldPositions(account))
-    .filter((p) => p.positionManager.toLowerCase() === positionManager)
+    .filter((p) => positionManagers.includes(p.positionManager.toLowerCase()))
     .map((p) => BigInt(p.positionId))
-    .filter((id) => core.positionAdapterIndex(id.toString()) === adapterIndex);
+    .filter((id) => adapterIndexes.includes(core.positionAdapterIndex(id.toString())));
 }

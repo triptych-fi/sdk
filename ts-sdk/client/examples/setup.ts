@@ -3,7 +3,6 @@ import { privateKeyToAccount } from "viem/accounts";
 import { robinhood } from "viem/chains";
 import {
   createTriptychClient,
-  getDeployment,
   type Prepared,
   preparedToJson,
   type RouterPlan,
@@ -24,20 +23,14 @@ const need = (name: string): string => {
 
 export const chain = robinhood;
 const transport = http(need("RPC_URL"));
-const deployment = getDeployment(chain.id, process.env.DEPLOYMENT ?? "uniswap-v3");
-if (!deployment) throw new Error(`no deployment named ${process.env.DEPLOYMENT} on chain ${chain.id}`);
 
 const key = process.env.PRIVATE_KEY as Hex | undefined;
 export const wallet: TriptychWallet | undefined = key
   ? createWalletClient({ account: privateKeyToAccount(key), chain, transport })
   : undefined;
 // With a wallet the client sends with it; without one it still reads and prepares
-export const triptych = createTriptychClient({
-  publicClient: createPublicClient({ chain, transport }),
-  wallet,
-  deployment,
-});
-export const { weth, stable } = deployment.external;
+export const triptych = createTriptychClient({ publicClient: createPublicClient({ chain, transport }), wallet });
+export const { weth, stable } = triptych.external;
 export const account: Address = wallet?.account.address ?? (need("ACCOUNT") as Address);
 export const sending = process.argv.includes("--send");
 export const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));

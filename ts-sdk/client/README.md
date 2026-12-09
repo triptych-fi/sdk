@@ -1,24 +1,45 @@
 # @triptych/sdk
 
-TypeScript client for Triptych on [viem](https://viem.sh): typed contract ABIs, deployment addresses, lens reads,
-router plans and the approvals the router needs. Previews and searches (health, liquidation prices, max leverage)
-come from `@triptych/sdk-core`, the WebAssembly build of the Rust core.
+TypeScript client for Triptych on [viem](https://viem.sh): one call per thing a user does, typed contract ABIs,
+deployment addresses, lens reads, router plans and the approvals the router needs. Previews and searches (health,
+liquidation prices, max leverage) come from `@triptych/sdk-core`, the WebAssembly build of the Rust core.
 
 ```ts
 import { createPublicClient, http } from "viem";
 import { robinhood } from "viem/chains";
-import { createBaseClient, getDeployment, ALL } from "@triptych/sdk";
+import { createTriptychClient } from "@triptych/sdk";
 
 const publicClient = createPublicClient({ chain: robinhood, transport: http() });
-const triptych = createBaseClient({ publicClient, deployment: getDeployment(robinhood.id, "uniswap-v4")! });
+const triptych = createTriptychClient({ publicClient, wallet });
 
 const markets = await triptych.markets();
 
-// Supply 2 USDG: let Permit2 move it (once per token), then run the plan
-const usdg = triptych.deployment.external.stable;
-await triptych.approvePermit2(wallet, usdg);
-const { plan } = triptych.supplyPlan(usdg, 2_000000n);
-await triptych.execute(wallet, plan);
+// Supply 2 USDG: the approval it still needs, then the supply
+const supply = await triptych.supply({ asset: triptych.external.stable, amount: 2_000000n });
+await supply.execute();
+```
+
+There is no address to look up first. The client is for one set on `publicClient`'s chain: Core by default, the
+lending pool Uniswap v3, Uniswap v4 and Fables share. Each call finds its DEX's contracts itself:
+
+| Call | Its DEX comes from |
+|---|---|
+| `openPosition` | `pool.dex` |
+| Anything on a position (`closePosition`, `repay`, `position`, …) | The position's id, which carries its DEX |
+| `supply`, `withdraw`, `swap`, `markets`, `lender` | None: they belong to the set |
+
+An isolated set is a client of its own, named by its key: `createTriptychClient({ publicClient, wallet, set })`.
+
+`triptych.dex("uniswap-v4")` is one DEX's own client (`createBaseClient`): its pairs, allowances, fee settings, and
+`execute` with a plan of your own. Every function that takes a client first (`resolvePool`, `poolRangeApr`, an intent
+as a standalone function) takes this one; `await triptych.dexOfPosition(id)` is the one a position is on.
+
+```ts
+const v4 = triptych.dex("uniswap-v4");
+const usdg = triptych.external.stable;
+await v4.approvePermit2(wallet, usdg); // let Permit2 move it, once per token
+const { plan } = v4.supplyPlan(usdg, 2_000000n);
+await v4.execute(wallet, plan);
 ```
 
 A plan is a list of router actions run in order in one transaction, health checked once at the end:
@@ -39,16 +60,16 @@ take it back.
 ```ts
 import { createPublicClient, http } from "viem";
 import { robinhood } from "viem/chains";
-import { createTriptychClient, getDeployment } from "@triptych/sdk";
+import { createTriptychClient } from "@triptych/sdk";
 
 const publicClient = createPublicClient({ chain: robinhood, transport: http() });
 // `wallet` is optional: a viem wallet client. With it the client sends, and its address is every intent's `account`
-const triptych = createTriptychClient({ publicClient, wallet, deployment: getDeployment(robinhood.id, "uniswap-v4")! });
-const { weth, stable } = triptych.deployment.external;
+const triptych = createTriptychClient({ publicClient, wallet });
+const { weth, stable } = triptych.external;
 
 const open = await triptych.openPosition({
   pair: { token0: weth, token1: stable }, // any order
-  pool: { fee: 500, tickSpacing: 10 }, // v3: { fee }; Fables: { hooks, tickSpacing }
+  pool: { dex: "uniswap-v4", fee: 500, tickSpacing: 10 }, // the pool names its DEX: the forms are below
   range: { lowerPrice: 2700, upperPrice: 3300 }, // or { tickLower, tickUpper }
   margin: { token: stable, amount: 1_000_000000n },
   leverage: 3,
@@ -99,6 +120,10 @@ Every intent has that shape:
 | `supply` / `withdraw` | Lends a token, or takes the deposit back |
 | `swap` | Swaps through the best aggregator route, simulated first |
 
+- **`pool`** names its DEX and what identifies the pool there: `{ dex: "uniswap-v3", fee }`,
+  `{ dex: "uniswap-v4", fee, tickSpacing }` (plus `hooks` for a hooked pool), `{ dex: "fables", hooks, tickSpacing }`.
+- **`stake`** is for a Fables pool: FABLES instead of the pool's swap fees, default true. `stake: false` opens the
+  same pool through the Uniswap v4 adapter for its swap fees, and that position can't be staked later.
 - **`swap`** goes straight to the aggregator's own contract; `via: "router"` goes through Triptych's router instead
   (what a session key uses). It is simulated against the wallet with its approval first (`approve: "unlimited"`
   approves the aggregator once per token). `minAmountOut` is enforced on chain on both paths: a route that can't
@@ -114,7 +139,7 @@ pinned to its contract on the chain (`AGGREGATOR_CHAINS`): a reply naming anothe
 hacked or spoofed API can't have users approve or pay an attacker.
 
 ```ts
-import { bestQuotes, createAggregators, NATIVE_ETH, openPosition, swap } from "@triptych/sdk";
+import { bestQuotes, createAggregators, NATIVE_ETH } from "@triptych/sdk";
 
 const aggregators = createAggregators({
   chainId: 4663,
@@ -128,10 +153,10 @@ const aggregators = createAggregators({
 
 // In an intent: its swaps take the better of the DEX's pools and the aggregators the router lists, after gas.
 // `usd` (optional) prices tokens, to drop a quote paying out over 1% more than it takes in and to weigh gas
-await openPosition(client, { ...args, account, aggregators, usd });
+await triptych.openPosition({ ...args, aggregators, usd });
 
 // Or a plain swap: quoted, built and simulated, ready to send
-const s = await swap(client, { account, tokenIn: NATIVE_ETH, tokenOut: usdg, amountIn, aggregators });
+const s = await triptych.swap({ tokenIn: NATIVE_ETH, tokenOut: usdg, amountIn, aggregators });
 await s.execute(wallet);
 
 // Or by hand: the best sound quote, then its transaction (approve best.spender first for an ERC-20 input)
@@ -144,7 +169,7 @@ const tx = await best.build(account, 50, deadline);
   every parameter and forward only swap calls on one chain, never with a fee) and pass its URL as `{ proxyUrl }`.
 - **Sound quotes.** Give `bestQuotes`/`soundQuote` a `usdValue` (token, amount → USD) and a quote paying out over 1%
   more than it takes in is asked again without its sources (`MAX_GAIN`, `RETRIES`): an aggregator misreading a pool.
-- **After gas.** Pass `bestQuotes` a `GasCost` too (`gasCostOf(client, usdValue)`) and quotes rank by output less gas
+- **After gas.** Pass `bestQuotes` a `GasCost` too (`gasCostOf(triptych.dex("uniswap-v4"), usdValue)`) and quotes rank by output less gas
   (`rankAfterGas`): a small swap split over many pools can cost more gas than it gains. A quote with no gas estimate
   is charged the highest of the others'. Intents and `swap` do this whenever they have `usd`. To show each quote's
   figures (its output and gas in USD, and the two net), use `weighAfterGas`: the same order with the numbers.
@@ -159,10 +184,11 @@ const tx = await best.build(account, 50, deadline);
 - **RPC use**: reads are batched through Multicall3 automatically, also on a client not set up to batch. An open
   prepares in two requests, so a public RPC is enough.
 - **Node and browsers**: the WebAssembly core loads itself on the first intent (`loadCore`).
-- Each intent is also a function taking the client first (`openPosition(triptych, args)`).
+- Each intent is also a function taking a DEX's client first (`openPosition(triptych.dex("fables"), args)`), for
+  bundles that want only what they use.
 
-`ROBINHOOD_RPC_URL=… tsx test/live-smoke.ts` prepares an open on every deployment against the live chain; it sends
-nothing.
+`ROBINHOOD_RPC_URL=… tsx test/live-smoke.ts` prepares an open on Uniswap v3 and Uniswap v4 against the live chain; it
+sends nothing.
 
 ## Indexer
 
@@ -174,7 +200,7 @@ import { createIndexerClient, positionIds } from "@triptych/sdk";
 
 const indexer = createIndexerClient({ url: "https://indexer.example.com" });
 
-const ids = await positionIds(indexer, triptych, account); // waits for the indexer to reach the chain's head
+const ids = await positionIds(indexer, triptych, account); // every DEX's; waits for the indexer to reach the chain's head
 const { priced } = await triptych.positionsOrUnpriced(account, ids); // live state, from the chain
 const flows = await indexer.flows(account); // PnL = value now + withdrawnUsd - depositedUsd
 ```
@@ -249,12 +275,13 @@ import { concentrationOf, dilution, fullRangeApr, poolFeeGrowth, poolRangeApr, r
 const stats = (await indexer.pools()).find((p) => p.key === pool.toLowerCase());
 
 // One call: the pool's last day from the indexer, and the protocol's cut read from the chain (never a constant)
-const apr = stats && (await poolRangeApr(triptych, { pool: stats, range: { below: 0.05, above: 0.05 } })); // 0.25 = 25%
+const dex = triptych.dex("uniswap-v4"); // the pool's DEX: the cut is set per DEX
+const apr = stats && (await poolRangeApr(dex, { pool: stats, range: { below: 0.05, above: 0.05 } })); // 0.25 = 25%
 
 // The same in steps, to quote several ranges from one read
 const growth = stats && poolFeeGrowth(stats);
 const full = growth && fullRangeApr(growth, BigInt(stats.sqrtPriceX96 ?? 0)); // 0.07: full range earned 7%
-const cutWad = await triptych.feeCutWad();
+const cutWad = await dex.feeCutWad();
 const wide = full && rangeApr(full, concentrationOf(0.2, 0.2) ?? 0, 1, cutWad); // 20% either side: about 10x
 
 // The range that holds a typical day's whole swing of the pair, either side of the price
@@ -287,7 +314,7 @@ import {
 
 // Fables: the week's budget, paid by staked depth and held to a fee credit, as Fables' app quotes it
 const [state, budget, staked, pools] = await Promise.all([
-  fablesPoolState(triptych, poolKey),
+  fablesPoolState(triptych.dex("fables"), poolKey),
   fetchFablesBudget(), // in a browser: { url: "/your-proxy" }, the file sends no CORS headers
   indexer.fablesStaked(),
   indexer.pools(),
@@ -319,7 +346,7 @@ all from the indexer in one answer, at most half a minute old, and reads the cha
 import { fablesPoolStateOf } from "@triptych/sdk";
 
 const read = (await indexer.fablesPools().catch(() => undefined))?.get(id);
-const state = read ? fablesPoolStateOf(poolId, read) : await fablesPoolState(triptych, poolKey);
+const state = read ? fablesPoolStateOf(poolId, read) : await fablesPoolState(triptych.dex("fables"), poolKey);
 ```
 
 An account's positions as one line, a position on a closed market, and how long a range held the price:
@@ -329,7 +356,10 @@ import { positionAtLastClose, positionsSummary, timeInRange } from "@triptych/sd
 
 // A stock between sessions has no oracle price: value its positions at the feed's last answer, for display
 const { priced, unpriced } = await triptych.positionsOrUnpriced(account, ids);
-const closed = await Promise.all(unpriced.map((p) => positionAtLastClose(triptych, p))); // null: nothing to value it at
+// null: nothing to value it at
+const closed = await Promise.all(
+  unpriced.map(async (p) => positionAtLastClose(await triptych.dexOfPosition(p.id), p)),
+);
 
 // Margin, size, debt, uncollected fees, the leverage of the whole and the weakest health
 const total = positionsSummary(marked); // each: its mark's size, equity and fees, the lens's debt and health
@@ -379,7 +409,7 @@ const wallet = await createSessionWallet({
   publicClient,
   session: process.env.TRIPTYCH_SESSION!, // the line the user copied from the app
 });
-const triptych = createTriptychClient({ publicClient, wallet, deployment });
+const triptych = createTriptychClient({ publicClient, wallet });
 ```
 
 - **Gas**: the key pays its own. Its address (`wallet.gasAddress`, shown in the app too) sends each action and needs
@@ -443,8 +473,9 @@ import { alignTick, buildOpenPlan, encodeV3Route, priceToTick, type OpenInputs, 
 
 await init(); // once: the previews and swap sizing run in the WebAssembly core
 
-const { weth, stable } = triptych.deployment.external;
-const [pairView, markets] = await Promise.all([triptych.pair(weth, stable), triptych.markets()]);
+const v3 = triptych.dex("uniswap-v3"); // a plan of your own goes through one DEX's client
+const { weth, stable } = triptych.external;
+const [pairView, markets] = await Promise.all([v3.pair(weth, stable), triptych.markets()]);
 
 // 3x on ETH/USDG, 1,000 USDG of margin, a range from 2,700 to 3,300 USDG per ETH
 const inputs: OpenInputs = {
@@ -473,7 +504,7 @@ const context: PlanContext & { poolSqrtPriceX96: bigint } = {
 };
 
 const { plan, value } = buildOpenPlan(inputs, context);
-await triptych.execute(wallet, plan, { value });
+await v3.execute(wallet, plan, { value });
 ```
 
 `pnpm test` replays every flow on fixed inputs against a snapshot (`test/flows.golden.json`, one hash per scenario).
@@ -506,6 +537,9 @@ a folder's internal helpers and is not re-exported. `src/index.ts` names the pac
 | `agent/` | Intents as tool definitions for models | |
 | `session/` | A bot's session key on a user's smart account. Its own entry, the only one that needs ZeroDev's packages | Kernel v3.1 (ZeroDev) |
 | `generated/` | `pnpm generate` output (ABIs, addresses): never edit | |
+
+`triptych.ts` is `createTriptychClient`: one client for a set, which hands each call to its DEX's base client
+(`client/`) and holds no logic of its own.
 
 Intents and flows never name a DEX: what differs per DEX goes through `dexOf(client)` or `dexOfPool(pool)`. Adding a
 DEX is a folder in `dexes/` implementing `Dex`, its ABIs in `abis/external/`, and one line in `DEXES`. The realtime

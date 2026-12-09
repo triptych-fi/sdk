@@ -510,4 +510,11 @@ export {
   sameToken,
   swapKey,
 } from "./router";
-export { createTriptychClient, type TriptychClient } from "./triptych";
+export {
+  createTriptychClient,
+  type Mine,
+  type OpenArgs,
+  type PoolChoice,
+  type TriptychClient,
+  type TriptychClientConfig,
+} from "./triptych";

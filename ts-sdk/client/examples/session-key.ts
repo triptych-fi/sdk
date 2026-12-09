@@ -8,7 +8,7 @@
 //   pnpm tsx examples/session-key.ts --new-key
 import { createPublicClient, formatEther, type Hex, http, type PublicClient } from "viem";
 import { robinhood } from "viem/chains";
-import { createTriptychClient, getDeployment, TriptychError } from "../src/index";
+import { createTriptychClient, TriptychError } from "../src/index";
 import { createSessionKey, createSessionWallet, decodeApproval, sessionKeyStatus } from "../src/session/index";
 
 try {
@@ -29,8 +29,6 @@ const { RPC_URL, TRIPTYCH_SESSION, TRIPTYCH_SESSION_KEY } = process.env;
 if (!RPC_URL || !TRIPTYCH_SESSION) throw new Error("set RPC_URL and TRIPTYCH_SESSION");
 
 const publicClient = createPublicClient({ chain: robinhood, transport: http(RPC_URL) }) as PublicClient;
-const deployment = getDeployment(robinhood.id, process.env.DEPLOYMENT ?? "uniswap-v3");
-if (!deployment) throw new Error(`no deployment named ${process.env.DEPLOYMENT} on chain ${robinhood.id}`);
 
 try {
   const wallet = await createSessionWallet({
@@ -38,10 +36,10 @@ try {
     session: TRIPTYCH_SESSION,
     privateKey: TRIPTYCH_SESSION_KEY as Hex | undefined,
   });
-  const triptych = createTriptychClient({ publicClient, wallet, deployment });
+  const triptych = createTriptychClient({ publicClient, wallet });
   const session = await decodeApproval(TRIPTYCH_SESSION);
   const status = await sessionKeyStatus(publicClient, session.account, session.id);
-  console.log(`Trading for the smart account ${wallet.account.address} on ${triptych.deployment.key}`);
+  console.log(`Trading for the smart account ${wallet.account.address} in the ${triptych.set.name} set`);
   console.log(`The key is ${status} until ${new Date(session.validUntil * 1000).toISOString()}`);
   const gas = await publicClient.getBalance({ address: wallet.gasAddress });
   console.log(`It pays its own gas from ${wallet.gasAddress}, which holds ${formatEther(gas)} ETH`);
