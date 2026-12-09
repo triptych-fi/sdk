@@ -458,7 +458,10 @@ a folder's internal helpers and is not re-exported. `src/index.ts` names the pac
 | `generated/` | `pnpm generate` output (ABIs, addresses): never edit | |
 
 Intents and flows never name a DEX: what differs per DEX goes through `dexOf(client)` or `dexOfPool(pool)`. Adding a
-DEX is a folder in `dexes/` implementing `Dex`, its ABIs in `abis/external/`, and one line in `DEXES`.
+DEX is a folder in `dexes/` implementing `Dex`, its ABIs in `abis/external/`, and one line in `DEXES`. The realtime
+feed is the one place outside `dexes/` that knows a DEX's pool events (Uniswap v3's, and v4's, which Fables shares):
+a DEX with events of its own also needs them in `realtime/`, and `test/realtime.test.ts` fails the typecheck until
+the new DEX is listed there.
 
 ## Style
 

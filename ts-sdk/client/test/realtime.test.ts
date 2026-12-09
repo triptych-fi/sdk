@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { type Address, createPublicClient, custom, decodeFunctionData, encodeFunctionResult, type Hex } from "viem";
 import { robinhood } from "viem/chains";
 import {
+  DEPLOYMENTS,
+  type DexKey,
   getDeployments,
   type RealtimeStatus,
   readPoolProtocolFee,
@@ -189,4 +191,19 @@ test("readPoolProtocolFee reads a v3 pool's fee switch from the pool and a v4 po
   assert.deepEqual(await readPoolProtocolFee(publicClient, POOL), [{ div: 4 }, { div: 5 }]);
   assert.deepEqual(await readPoolProtocolFee(publicClient, POOL_ID), [{ pips: 100 }, { pips: 200 }]);
   assert.deepEqual(calls, [POOL, stateView]);
+});
+
+/**
+ * Which events each DEX's pools emit. A DEX added to `DexKey` fails the typecheck here until it has a line. If its
+ * pools emit neither Uniswap v3's events nor v4's, the feed can't hear them yet: teach `src/realtime/events.ts` and
+ * `feed.ts` its events first, then add it here
+ */
+const POOL_EVENTS: Record<DexKey, "uniswap-v3" | "uniswap-v4"> = {
+  "uniswap-v3": "uniswap-v3",
+  "uniswap-v4": "uniswap-v4",
+  fables: "uniswap-v4",
+};
+
+test("the feed knows the pool events of every deployed DEX", () => {
+  for (const { key } of DEPLOYMENTS) assert.ok(key in POOL_EVENTS, `the realtime feed has no events for "${key}"`);
 });
