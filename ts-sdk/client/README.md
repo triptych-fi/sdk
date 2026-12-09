@@ -188,6 +188,50 @@ A row's `deployment` is a deployment's `key` ("uniswap-v3") for a position's row
 its `setKey` for a market's rows (lenders, lend events, market history, bad debt): "core" for the DEXes that share
 Core, the DEX's own key when its set is isolated.
 
+## Realtime
+
+Events as they happen, over a WebSocket to the chain: nothing of Triptych's servers is involved, so an app built on it
+keeps working when they are down. Only `publicClient` is required; Triptych's contracts, the oracle and Uniswap v4's
+pool manager are found from its chain.
+
+```ts
+import { startRealtimeFeed } from "@triptych/sdk";
+
+const stop = startRealtimeFeed({
+  publicClient,
+  wsUrl: "wss://…", // default: the chain's own public socket
+  pools: [v3Pool, v4PoolId], // a pool's address (Uniswap v3) or its id (Uniswap v4, Fables)
+  tokens: [weth, stable], // the oracle's price updates of these
+  onSwap: (swap) => setPrice(swap.pool, swap.sqrtPriceX96), // the pool's price after the swap: never poll it
+  onOraclePrice: (token) => refreshPrice(token),
+  onPositionManagerLogs: (logs) => {
+    for (const log of logs) if (log.eventName === "Liquidate") refreshPosition(log.args.id);
+  },
+  onStatus: (status) => show(status), // "connecting" | "live" | "polling" | "off"
+  onPoll: refreshAll, // every 30 s while polling
+  onResync: refreshAll, // the socket is back: read once what was missed
+});
+```
+
+| Callback | Called with |
+|---|---|
+| `onSwap` | Every swap in `pools`, one shape for every DEX: the price, tick and liquidity after it, what was paid in and out |
+| `onLiquidity` | Every liquidity added or removed in `pools` |
+| `onOraclePrice` | A token of `tokens` whose Chainlink feed answered. Not called for a `PythFeed` token: read those on a timer |
+| `onPositionManagerLogs` | `Open`, `IncreaseLiquidity`, `Redeem`, `Liquidate`, `Transfer`, …: `eventName` narrows `args` |
+| `onMarketManagerLogs` | `Supply`, `Borrow`, `Repay`, `AccrueInterest`, `BadDebt`, …: the same |
+| `onBlock`, `onStatus` | Each new block number, each change of status |
+| `onPoll`, `onResync` | When to read again: on a timer while polling, and once when the socket returns |
+| `onConnect` | Each new socket (a viem client), to watch more with; return what stops it |
+
+The feed keeps itself alive. Public RPCs drop subscriptions without closing the socket, so it replaces a socket that
+goes quiet (no block for 15 s, or four blocks' time on a slower chain) and one whose swaps stopped arriving while the
+chain has some. While no socket works it polls and tries again every minute. The times are options (`pollMs`,
+`silentMs`, `quietSwapsMs`, `retryMs`, `socketLagMs`); the defaults suit any chain.
+
+A swap event doesn't say what Uniswap's fee switch took: `readPoolProtocolFee(publicClient, pool)` reads it, for
+`lpFee`.
+
 ## Metrics
 
 The numbers an app shows: a position's value, profit, impermanent loss and APR, a market's rates, a pool's fee and
@@ -408,6 +452,7 @@ a folder's internal helpers and is not re-exported. `src/index.ts` names the pac
 | `flows/` | Pure plan builders and previews, one folder or file per action | |
 | `intents/` | One call per thing a user does: preview, warnings, approvals, `send` | |
 | `indexer/` | The indexer's typed REST client | |
+| `realtime/` | `startRealtimeFeed`: the chain's events over a WebSocket, kept alive | The contracts' events |
 | `agent/` | Intents as tool definitions for models | |
 | `session/` | A bot's session key on a user's smart account. Its own entry, the only one that needs ZeroDev's packages | Kernel v3.1 (ZeroDev) |
 | `generated/` | `pnpm generate` output (ABIs, addresses): never edit | |

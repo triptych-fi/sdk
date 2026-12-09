@@ -1,10 +1,13 @@
 import { parseAbi } from "viem";
 
-/** A Uniswap v3 pool: its price and tick spacing */
+/** A Uniswap v3 pool: its price and tick spacing, and its swaps and liquidity changes */
 export const uniswapV3PoolAbi = /*#__PURE__*/ parseAbi([
   "function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16 observationIndex, uint16 observationCardinality, uint16 observationCardinalityNext, uint8 feeProtocol, bool unlocked)",
   "function tickSpacing() view returns (int24)",
   "function fee() view returns (uint24)",
+  "event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)",
+  "event Mint(address sender, address indexed owner, int24 indexed tickLower, int24 indexed tickUpper, uint128 amount, uint256 amount0, uint256 amount1)",
+  "event Burn(address indexed owner, int24 indexed tickLower, int24 indexed tickUpper, uint128 amount, uint256 amount0, uint256 amount1)",
 ]);
 
 /** The Uniswap v3 factory: a pair's pool for a fee tier */

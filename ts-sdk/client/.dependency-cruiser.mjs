@@ -114,6 +114,16 @@ export default {
       },
     },
     {
+      name: "layer-realtime-no-upward",
+      severity: "error",
+      comment:
+        "realtime/ listens to the chain; it may depend on client/, metrics/ and leaf modules, never on what builds or sends transactions.",
+      from: { path: "^src/realtime/" },
+      to: {
+        path: "^src/(dexes|aggregators|flows|intents|indexer|agent|triptych\\.ts)",
+      },
+    },
+    {
       name: "layer-intents-no-upward",
       severity: "error",
       comment: "intents/ must not depend on agent/ or triptych.ts.",

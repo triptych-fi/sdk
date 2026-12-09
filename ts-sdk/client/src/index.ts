@@ -1,5 +1,6 @@
 export {
   chainlinkAggregatorAbi,
+  chainlinkFeedAbi,
   fablesAdapterAbi,
   fablesEmissionStreamAbi,
   fablesHookAbi,
@@ -19,6 +20,8 @@ export {
   uniswapV3PoolAbi,
   uniswapV3QuoterAbi,
   uniswapV4AdapterAbi,
+  uniswapV4PoolManagerAbi,
+  uniswapV4PositionManagerAbi,
   uniswapV4QuoterAbi,
   uniswapV4StateViewAbi,
 } from "./abis";
@@ -463,6 +466,16 @@ export {
   yearly,
 } from "./metrics";
 export { fetchTokenPrices, LLAMA_CHAINS, type TokenPrices } from "./prices";
+export {
+  type MarketManagerLog,
+  type PositionManagerLog,
+  type RealtimeFeedConfig,
+  type RealtimeLiquidityEvent,
+  type RealtimeStatus,
+  type RealtimeSwapEvent,
+  readPoolProtocolFee,
+  startRealtimeFeed,
+} from "./realtime";
 export {
   Action,
   ALL,

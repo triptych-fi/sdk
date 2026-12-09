@@ -142,6 +142,23 @@ position does not hold).
 `flows` (PnL = value now + withdrawnUsd - depositedUsd), `heldPositions`, `tradingAccounts` (the smart accounts a wallet owns), `lenders`, `lendEvents`, `marketHistory`,
 `protocolDays`, `get(path, query)`. Large amounts are decimal strings.
 
+## Realtime (optional)
+
+`startRealtimeFeed({ publicClient, pools?, tokens?, wsUrl?, on… })` listens to the chain over a WebSocket and returns
+`stop()`. It needs nothing of Triptych's servers. Every contract address comes from the client's chain: pass only
+`pools` (a pool's address for Uniswap v3, its 32-byte id for Uniswap v4 and Fables) and `tokens`.
+
+- `onSwap(swap)`: `{ pool, sqrtPriceX96, tick, liquidity, in0, in1, out0, out1, feePips?, txHash, logIndex, blockNumber }`.
+  `pool` is lowercase. `sqrtPriceX96` is the pool's price after the swap: use it instead of polling the pool.
+- `onLiquidity(change)`: `kind: "v3"` carries `amount0`, `amount1`; `kind: "v4"` carries `liquidityDelta`.
+- `onOraclePrice(token)`: the oracle has a new price for `token`; read it again.
+- `onPositionManagerLogs(logs)`, `onMarketManagerLogs(logs)`: decoded events. Check `log.eventName` first
+  (`"Open"`, `"Liquidate"`, `"Borrow"`, …): it narrows `log.args`, whose fields are all present.
+- `onStatus(status)`: `"connecting" | "live" | "polling" | "off"`. While `"polling"` nothing is pushed: re-read in
+  `onPoll`. After a gap `onResync` is called once: re-read there too.
+
+The feed reconnects by itself; never write your own reconnect logic around it. Call `stop()` when the page closes.
+
 ## As tools for a model
 
 ```ts
