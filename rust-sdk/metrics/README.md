@@ -8,7 +8,7 @@ and [`triptych-sdk-flows`](../flows).
 |---|---|
 | `position`, `pnl` | A position valued at the pool's prices, its profit (open: borrow fees left out; closed), against holding, impermanent loss |
 | `rates`, `yields` | Borrow and supply rates, debt accrued since a read, APRs and projected earnings |
-| `range_apr` | A range's APR from the pool's fee growth: the full-range APR, a range's concentration, what a holder keeps |
+| `range_apr` | A range's APR from the pool's fee growth: the full-range APR (fees, and rewards to staked liquidity), a range's concentration, what a holder keeps |
 | `rewards`, `swap_fees` | Staking rewards (Fables' budget), a live swap's LP fees |
 | `portfolio`, `lending` | An account's positions added up and its net value, time in range; markets and a lender's supplies added up |
 | `payoff` | Payoff curves with carry, impermanent loss and return on margin, exposure and the neutral borrow split |

@@ -48,6 +48,7 @@ export const fitToRange: (a: any) => [number, number, number];
 export const flipPayoff: (a: any) => [number, number, number];
 export const fullRange: (a: number) => [number, number, number];
 export const fullRangeApr: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
+export const fullRangeRewardsApr: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
 export const holderKeep: (a: number, b: number, c: number) => [number, number, number];
 export const impermanentLoss: (a: any) => [number, number, number, number];
 export const inRange: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];

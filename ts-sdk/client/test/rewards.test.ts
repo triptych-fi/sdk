@@ -3,6 +3,7 @@ import { afterEach, test } from "node:test";
 import {
   createIndexerClient,
   type FablesStream,
+  fablesFullRangeApr,
   fablesPoolApr,
   fablesRewardsPerYearUsd,
   fablesStream,
@@ -47,6 +48,18 @@ test("a Fables pool's APR matches Fables' app", () => {
   // Without the staked liquidity (the indexer can't say) there is no figure
   assert.equal(fablesPoolApr({ ...ETH_USDG, staked: null, depth1: null }, FABLES_USD, TVL_USD), null);
   assert.equal(fablesPoolApr(ETH_USDG, FABLES_USD, undefined), null);
+});
+
+test("a Fables pool's rewards at full range are what its stakers are paid over their liquidity's full-range value", () => {
+  // ETH at $2,950 in USDG: the sqrt price of 2950e6 raw USDG for 1e18 raw ETH
+  const price = { sqrtPriceX96: 4_303_139_955_164_806_870_000_000n, token1Usd: 1, decimals1: 6 };
+  const full = fablesFullRangeApr(ETH_USDG, FABLES_USD, price)!;
+  const paid = fablesRewardsPerYearUsd(ETH_USDG, FABLES_USD, ETH_USDG.staked!)!;
+  const sqrt = Number(price.sqrtPriceX96) / 2 ** 96;
+  assert.ok(close(full, paid / ((2 * Number(ETH_USDG.staked) * sqrt) / 1e6)));
+  // Far below the pool APR over in-range TVL: that one is quoted for liquidity as narrow as the pool's own
+  assert.ok(full > 0 && full < fablesPoolApr(ETH_USDG, FABLES_USD, TVL_USD)!);
+  assert.equal(fablesFullRangeApr({ ...ETH_USDG, staked: null, depth1: null }, FABLES_USD, price), null);
 });
 
 test("a Fables position earns its share of what the stakers are paid", () => {

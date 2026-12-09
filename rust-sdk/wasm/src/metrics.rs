@@ -490,6 +490,30 @@ pub fn full_range_apr(
     ))
 }
 
+/// What staked liquidity earns in rewards a year at full range, over its value: `per_year_usd` paid to `liquidity`
+/// staked in range, over what that liquidity is worth at full range at the pool's sqrt price, with token1 at
+/// `token1_usd` a whole token of `decimals1` decimals. Undefined without liquidity or a price.
+///
+/// # Errors
+///
+/// Throws for a malformed number.
+#[wasm_bindgen(js_name = fullRangeRewardsApr)]
+pub fn full_range_rewards_apr(
+    per_year_usd: f64,
+    liquidity: &str,
+    sqrt_price_x96: &str,
+    token1_usd: f64,
+    decimals1: u8,
+) -> Result<Option<f64>, JsError> {
+    Ok(range_apr::full_range_rewards_apr(
+        per_year_usd,
+        parse(liquidity)?,
+        parse_sqrt(sqrt_price_x96)?,
+        token1_usd,
+        decimals1,
+    ))
+}
+
 /// How many times more liquidity a dollar buys in a range than at full range, at the pool's sqrt price: 0 out of
 /// range.
 ///

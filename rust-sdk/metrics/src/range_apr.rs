@@ -3,7 +3,8 @@
 //! A pool of concentrated liquidity has no single APR: a position earns by its range. What every range shares is what
 //! the pool paid each unit of liquidity in range, its fee growth. [`full_range_apr`] makes that the APR of a
 //! full-range position, [`concentration`] says how many times more liquidity a dollar buys in a narrower range, and
-//! [`range_apr`] is their product, less what the holder doesn't keep.
+//! [`range_apr`] is their product, less what the holder doesn't keep. Rewards paid to staked liquidity go the same
+//! way, from [`full_range_rewards_apr`].
 //!
 //! `f64`, for display.
 
@@ -43,6 +44,31 @@ pub fn full_range_apr(
     // One unit of full-range liquidity holds `sqrt` of token1 and as much again in token0
     let value = 2.0 * sqrt;
     Some((fees / value) * (SECONDS_PER_YEAR / seconds))
+}
+
+/// What staked liquidity earns in rewards a year at full range, over its value (0.07 = 7%): [`full_range_apr`] for
+/// rewards, so a range's rewards APR is this times its [`concentration`] ([`range_apr`]).
+///
+/// `per_year_usd` is what `liquidity` staked in range is paid a year
+/// ([`fables_rewards_per_year`](super::rewards::fables_rewards_per_year)). Rewards are not paid in the pool's tokens,
+/// so this needs a price where the fee rate needs none: `token1_usd` a whole token1, of `decimals1` decimals. `None`
+/// without liquidity or a price.
+#[must_use]
+pub fn full_range_rewards_apr(
+    per_year_usd: f64,
+    liquidity: U256,
+    sqrt_price_x96: U160,
+    token1_usd: f64,
+    decimals1: u8,
+) -> Option<f64> {
+    let priced = token1_usd.is_finite() && token1_usd > 0.0;
+    if liquidity.is_zero() || sqrt_price_x96.is_zero() || !priced {
+        return None;
+    }
+    // At full range each unit of liquidity holds `sqrt` of token1 and as much again in token0
+    let value1 = 2.0 * to_f64(liquidity) * sqrt_price(sqrt_price_x96);
+    let value_usd = (value1 / 10_f64.powi(i32::from(decimals1))) * token1_usd;
+    Some(per_year_usd / value_usd)
 }
 
 /// How many times more liquidity a dollar buys in the range between `sqrt_pa_x96` and `sqrt_pb_x96` (either order)
@@ -143,6 +169,37 @@ mod tests {
         let sqrt = U160::from_str_radix("3025229757716239754038075", 10).unwrap();
         let apr = full_range_apr(growth0, growth1, sqrt, 86_330.0).unwrap();
         assert!((apr - 0.0694).abs() < 0.0002);
+    }
+
+    #[test]
+    fn staked_liquidity_earns_its_rewards_over_its_full_range_value() {
+        // Price 4 (sqrt 2): a whole unit of liquidity (1e18) at full range is worth 4 whole token1 of 18 decimals
+        let sqrt = U160::from(2_u8) << 96;
+        let liquidity = U256::from(1_000_000_000_000_000_000_u64);
+        // Paid $1 a year, with token1 at $1: 25% on $4
+        assert!(close(
+            full_range_rewards_apr(1.0, liquidity, sqrt, 1.0, 18).unwrap(),
+            0.25
+        ));
+        // Token1 at $2 doubles the value, and twice the liquidity sharing the same pay halves the rate again
+        assert!(close(
+            full_range_rewards_apr(1.0, liquidity, sqrt, 2.0, 18).unwrap(),
+            0.125
+        ));
+        let twice = liquidity * U256::from(2_u8);
+        assert!(close(
+            full_range_rewards_apr(1.0, twice, sqrt, 2.0, 18).unwrap(),
+            0.0625
+        ));
+        // The same raw amount of a 6-decimal token1 is 1e12 times as many whole tokens
+        assert!(close(
+            full_range_rewards_apr(1e12, liquidity, sqrt, 1.0, 6).unwrap(),
+            0.25
+        ));
+        assert_eq!(full_range_rewards_apr(1.0, U256::ZERO, sqrt, 1.0, 18), None);
+        assert_eq!(full_range_rewards_apr(1.0, liquidity, U160::ZERO, 1.0, 18), None);
+        assert_eq!(full_range_rewards_apr(1.0, liquidity, sqrt, 0.0, 18), None);
+        assert_eq!(full_range_rewards_apr(1.0, liquidity, sqrt, f64::NAN, 18), None);
     }
 
     #[test]

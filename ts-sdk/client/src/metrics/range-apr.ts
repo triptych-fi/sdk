@@ -41,6 +41,30 @@ export const fullRangeApr = (growth: FeeGrowth, sqrtPriceX96: bigint): number | 
     growth.seconds,
   ) ?? null;
 
+/** What values a pool's liquidity in USD: its sqrt price, and its token1's USD price and decimals */
+export interface LiquidityPrice {
+  sqrtPriceX96: bigint;
+  /** USD a whole token1 (the indexer's `PoolStats.token1Usd`) */
+  token1Usd: number;
+  decimals1: number;
+}
+
+/**
+ * What staked liquidity earns in rewards a year at full range, over its value (0.07 = 7%): `fullRangeApr` for
+ * rewards, so a range's rewards APR is this times its `concentration` (`rangeApr`, with a `keep` of 1) and compares
+ * with the pool's fee APR for the same range. `perYearUsd` is what `liquidity` staked in range is paid a year.
+ * Rewards are not paid in the pool's tokens, so it needs a price where the fee rate needs none. `fablesFullRangeApr`
+ * calls it with a pool's stream. Null without liquidity or a price
+ */
+export const fullRangeRewardsApr = (perYearUsd: number, liquidity: bigint, price: LiquidityPrice): number | null =>
+  core.fullRangeRewardsApr(
+    perYearUsd,
+    liquidity.toString(),
+    price.sqrtPriceX96.toString(),
+    price.token1Usd,
+    price.decimals1,
+  ) ?? null;
+
 /**
  * How many times more liquidity a dollar buys in the range between two sqrt prices (either order) than at full
  * range, at the pool price: 1 at full range, about 40 at 5% either side. 0 out of range, where a position earns

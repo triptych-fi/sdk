@@ -976,6 +976,33 @@ export function fullRangeApr(fee_growth0_x128, fee_growth1_x128, sqrt_price_x96,
 }
 
 /**
+ * What staked liquidity earns in rewards a year at full range, over its value: `per_year_usd` paid to `liquidity`
+ * staked in range, over what that liquidity is worth at full range at the pool's sqrt price, with token1 at
+ * `token1_usd` a whole token of `decimals1` decimals. Undefined without liquidity or a price.
+ *
+ * # Errors
+ *
+ * Throws for a malformed number.
+ * @param {number} per_year_usd
+ * @param {string} liquidity
+ * @param {string} sqrt_price_x96
+ * @param {number} token1_usd
+ * @param {number} decimals1
+ * @returns {number | undefined}
+ */
+export function fullRangeRewardsApr(per_year_usd, liquidity, sqrt_price_x96, token1_usd, decimals1) {
+    const ptr0 = passStringToWasm0(liquidity, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(sqrt_price_x96, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ret = wasm.fullRangeRewardsApr(per_year_usd, ptr0, len0, ptr1, len1, token1_usd, decimals1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    return ret[0] === 0 ? undefined : ret[1];
+}
+
+/**
  * What a Triptych holder keeps of swap fees or rewards: the DEX's LP share (`keep`) less the protocol's cut.
  *
  * # Errors

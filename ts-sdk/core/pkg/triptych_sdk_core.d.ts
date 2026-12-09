@@ -4239,6 +4239,17 @@ export function fullRange(spacing: number): TickRange;
 export function fullRangeApr(fee_growth0_x128: string, fee_growth1_x128: string, sqrt_price_x96: string, seconds: number): number | undefined;
 
 /**
+ * What staked liquidity earns in rewards a year at full range, over its value: `per_year_usd` paid to `liquidity`
+ * staked in range, over what that liquidity is worth at full range at the pool's sqrt price, with token1 at
+ * `token1_usd` a whole token of `decimals1` decimals. Undefined without liquidity or a price.
+ *
+ * # Errors
+ *
+ * Throws for a malformed number.
+ */
+export function fullRangeRewardsApr(per_year_usd: number, liquidity: string, sqrt_price_x96: string, token1_usd: number, decimals1: number): number | undefined;
+
+/**
  * What a Triptych holder keeps of swap fees or rewards: the DEX's LP share (`keep`) less the protocol's cut.
  *
  * # Errors
@@ -5270,6 +5281,7 @@ export interface InitOutput {
     readonly flipPayoff: (a: any) => [number, number, number];
     readonly fullRange: (a: number) => [number, number, number];
     readonly fullRangeApr: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
+    readonly fullRangeRewardsApr: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly holderKeep: (a: number, b: number, c: number) => [number, number, number];
     readonly impermanentLoss: (a: any) => [number, number, number, number];
     readonly inRange: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];

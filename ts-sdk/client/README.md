@@ -271,10 +271,19 @@ earns the APR only while the price is in its range. `keep` (the `1` above) is th
 `feeGrowthGlobal1X128` between two reads and the seconds between them. `indexer.feeGrowth(pool, { interval: 86_400 })`
 is the same per bucket of time, for a chart: `poolFeeGrowth` reads each point as it reads the stats.
 
-A Fables pool's rewards APR for staked LPs, comparable to its fee APR:
+A Fables pool's rewards APR for staked LPs has the same definition: what staked liquidity earns at full range, times
+a range's concentration. So a range's rewards APR and its fee APR compare.
 
 ```ts
-import { fablesPoolApr, fablesPoolState, fablesStream, fetchFablesBudget } from "@triptych/sdk";
+import {
+  concentrationOf,
+  fablesFullRangeApr,
+  fablesPoolApr,
+  fablesPoolState,
+  fablesStream,
+  fetchFablesBudget,
+  rangeApr,
+} from "@triptych/sdk";
 
 // Fables: the week's budget, paid by staked depth and held to a fee credit, as Fables' app quotes it
 const [state, budget, staked, pools] = await Promise.all([
@@ -291,9 +300,17 @@ const stream = fablesStream(state, {
   ranges: staked.get(id),
   fees24hUsd: pool?.fees24hUsd,
 });
-// fablesUsd: `fetchTokenPrices`. The APR is over the pool's in-range TVL, as Fables' own
-const apr = fablesPoolApr(stream, fablesUsd, pool?.activeTvlUsd);
+// What values the pool's liquidity in USD: its price, and its token1's USD price and decimals
+const liquidityPrice = { sqrtPriceX96: state.sqrtPriceX96, token1Usd: pool?.token1Usd ?? 0, decimals1: 6 };
+// fablesUsd: `fetchTokenPrices`. At full range: 0.08 = 8%
+const full = fablesFullRangeApr(stream, fablesUsd, liquidityPrice);
+const apr = full && rangeApr(full, concentrationOf(0.05, 0.05) ?? 0, 1, cutWad); // 5% either side: about 40x
+// Over the pool's in-range TVL, the figure Fables' own app quotes
+const theirs = fablesPoolApr(stream, fablesUsd, pool?.activeTvlUsd);
 ```
+
+Like fees over TVL, `fablesPoolApr` depends on how wide the pool's other liquidity providers are, so it compares no
+two pools.
 
 `fablesPoolState` reads the chain three times in a row for each pool. An app that shows every Fables pool takes them
 all from the indexer in one answer, at most half a minute old, and reads the chain only for a pool it lacks:

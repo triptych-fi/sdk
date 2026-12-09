@@ -129,7 +129,7 @@ export interface PoolFeeGrowthPoint {
   /** In token0 and in token1 (base units, times 2^128, as decimal strings) */
   feeGrowth0X128: string;
   feeGrowth1X128: string;
-  /** The bucket's length; less for the last one, still running */
+  /** The bucket's length; less for the last one, still running, and for the one the indexer's history starts in */
   feeGrowthSeconds: number;
   /** The pool's sqrt price (Q96) after the bucket's last swap, as a decimal string */
   sqrtPriceX96: string;

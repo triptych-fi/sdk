@@ -1,4 +1,5 @@
 import * as core from "@triptych/sdk-core";
+import { fullRangeRewardsApr, type LiquidityPrice } from "./range-apr";
 
 /**
  * `total` split across `weights` in proportion, each part rounded down and the dust added to the largest weight, so
@@ -143,4 +144,16 @@ export function fablesRewardsPerYearUsd(
 ): number | null {
   if (!hasStaked(stream)) return null;
   return core.fablesRewardsPerYear(coreStream(stream, priceUsd), liquidity.toString(), adding) ?? null;
+}
+
+/**
+ * A Fables pool's FABLES APR for liquidity staked at full range (0.07 = 7%), at `priceUsd` a FABLES: what its stakers
+ * are paid a year (`fablesRewardsPerYearUsd`, for all the staked liquidity) over what that liquidity is worth at full
+ * range. A range's FABLES APR is this times its `concentration` (`rangeApr`), so it compares with the pool's fee APR
+ * for the same range. Null without the staked liquidity or a price
+ */
+export function fablesFullRangeApr(stream: FablesStream, priceUsd: number, price: LiquidityPrice): number | null {
+  if (!hasStaked(stream)) return null;
+  const perYearUsd = fablesRewardsPerYearUsd(stream, priceUsd, stream.staked);
+  return perYearUsd === null ? null : fullRangeRewardsApr(perYearUsd, stream.staked, price);
 }
