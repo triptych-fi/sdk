@@ -17,6 +17,7 @@ use triptych_sdk_metrics::pnl::{
 use triptych_sdk_metrics::portfolio::{self, NetPosition, NetValue, Summary, SummaryPosition};
 use triptych_sdk_metrics::position::{self, Mark, MarkReceive, MarkedPosition, PoolPricing};
 use triptych_sdk_metrics::prices;
+use triptych_sdk_metrics::range_apr;
 use triptych_sdk_metrics::rates::{self, DebtRate, MarketAprs};
 use triptych_sdk_metrics::rewards::{self, FablesStream, StakedDepth, StakedRange};
 use triptych_sdk_metrics::swap;
@@ -467,6 +468,77 @@ pub fn holder_keep(keep: f64, cut_wad: &str) -> Result<f64, JsError> {
     Ok(yields::holder_keep(keep, parse(cut_wad)?))
 }
 
+/// What a full-range position earned in fees over `seconds`, scaled to a year, over its value: from what the pool
+/// paid each unit of liquidity in range in each token (the change in its fee growth, times 2^128) and its sqrt price.
+/// Undefined without a window or a price.
+///
+/// # Errors
+///
+/// Throws for a malformed number.
+#[wasm_bindgen(js_name = fullRangeApr)]
+pub fn full_range_apr(
+    fee_growth0_x128: &str,
+    fee_growth1_x128: &str,
+    sqrt_price_x96: &str,
+    seconds: f64,
+) -> Result<Option<f64>, JsError> {
+    Ok(range_apr::full_range_apr(
+        parse(fee_growth0_x128)?,
+        parse(fee_growth1_x128)?,
+        parse_sqrt(sqrt_price_x96)?,
+        seconds,
+    ))
+}
+
+/// How many times more liquidity a dollar buys in a range than at full range, at the pool's sqrt price: 0 out of
+/// range.
+///
+/// # Errors
+///
+/// Throws for a malformed number.
+#[wasm_bindgen]
+pub fn concentration(sqrt_price_x96: &str, sqrt_pa_x96: &str, sqrt_pb_x96: &str) -> Result<f64, JsError> {
+    Ok(range_apr::concentration(
+        parse_sqrt(sqrt_price_x96)?,
+        parse_sqrt(sqrt_pa_x96)?,
+        parse_sqrt(sqrt_pb_x96)?,
+    ))
+}
+
+/// The concentration of a range `below` and `above` the price, as fractions of it (0.05 = 5%); undefined for a range
+/// with no width or a malformed one.
+#[wasm_bindgen(js_name = concentrationOf)]
+#[must_use]
+pub fn concentration_of(below: f64, above: f64) -> Option<f64> {
+    range_apr::concentration_of(below, above)
+}
+
+/// What a new position keeps of a range's APR once its own liquidity joins the pool's.
+///
+/// # Errors
+///
+/// Throws for a malformed number.
+#[wasm_bindgen]
+pub fn dilution(pool_liquidity: &str, added: &str) -> Result<f64, JsError> {
+    Ok(range_apr::dilution(parse(pool_liquidity)?, parse(added)?))
+}
+
+/// What a holder earns a year in a range while in range: the full-range APR times the range's concentration, times
+/// what the holder keeps (the DEX's LP share less the protocol's cut).
+///
+/// # Errors
+///
+/// Throws for a malformed number.
+#[wasm_bindgen(js_name = rangeApr)]
+pub fn range_apr_of(full_range_apr: f64, concentration: f64, keep: f64, cut_wad: &str) -> Result<f64, JsError> {
+    Ok(range_apr::range_apr(
+        full_range_apr,
+        concentration,
+        keep,
+        parse(cut_wad)?,
+    ))
+}
+
 /// A new range's fee APR over its size; undefined without size or liquidity.
 ///
 /// # Errors
@@ -733,6 +805,13 @@ pub fn is_market_open(timestamp: f64) -> Result<bool, JsError> {
 pub fn next_market_open(timestamp: f64) -> Result<f64, JsError> {
     let next = calendar::next_open(whole_seconds(timestamp)).map_err(js_error)?;
     Ok(f64::from(U256::from(next)))
+}
+
+/// A sqrt price (Q96) from a decimal or 0x-hex string.
+fn parse_sqrt(value: &str) -> Result<U160, JsError> {
+    value
+        .parse()
+        .map_err(|_| JsError::new("expected a decimal or 0x-hex sqrt price"))
 }
 
 /// Whole seconds of a JavaScript number: negative or not a number is 0.

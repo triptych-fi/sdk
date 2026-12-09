@@ -179,7 +179,7 @@ const { priced } = await triptych.positionsOrUnpriced(account, ids); // live sta
 const flows = await indexer.flows(account); // PnL = value now + withdrawnUsd - depositedUsd
 ```
 
-Methods: `status`, `waitUntilIndexed`, `pools`, `candles`, `swaps`, `liquidity`, `poolLps`, `fablesPools` (every Fables pool as the indexer read it from the chain), `fablesStaked`,
+Methods: `status`, `waitUntilIndexed`, `pools`, `candles`, `feeGrowth` (what a pool paid each unit of liquidity in range per hour, day or week: a range's fee APR through time), `swaps`, `liquidity`, `poolLps`, `fablesPools` (every Fables pool as the indexer read it from the chain), `fablesStaked`,
 `fablesPoolStaked`, `trades`, `flows`, `heldPositions`, `tradingAccounts` (the smart accounts a wallet owns), `lenders`, `lendEvents`, `accountValues` (net value through time, read from the chain at each point's block, with each position's value, size, debt, token prices and token ledger, and each lending market's value), `marketHistory`, `badDebt`, `protocolDays`, and `get(path, query)` for any
 other endpoint. Large amounts come as decimal strings (`BigInt(x)` them). Every method throws `TriptychError`
 `INDEXER_UNAVAILABLE` when the indexer cannot be reached, so a caller can fall back.
@@ -237,6 +237,39 @@ A swap event doesn't say what Uniswap's fee switch took: `readPoolProtocolFee(pu
 The numbers an app shows: a position's value, profit, impermanent loss and APR, a market's rates, a pool's fee and
 rewards APR. The math is the Rust core's (`@triptych/sdk-core`), so every app shows the same figure; these functions take
 plain values and return plain values. Call `await loadCore()` once before the first one.
+
+A range's fee APR. A pool of concentrated liquidity has no single APR: its fees over its TVL depend on how wide its
+other liquidity providers are, so two pools don't compare by it. What compares is what the pool paid each unit of
+liquidity in range (its fee growth). That is the APR of a full-range position, and a range earns it times its
+concentration: how many times more liquidity a dollar buys in the range than at full range.
+
+```ts
+import { concentrationOf, dilution, fullRangeApr, poolFeeGrowth, poolRangeApr, rangeApr } from "@triptych/sdk";
+
+const stats = (await indexer.pools()).find((p) => p.key === pool.toLowerCase());
+
+// One call: the pool's last day from the indexer, and the protocol's cut read from the chain (never a constant)
+const apr = stats && (await poolRangeApr(triptych, { pool: stats, range: { below: 0.05, above: 0.05 } })); // 0.25 = 25%
+
+// The same in steps, to quote several ranges from one read
+const growth = stats && poolFeeGrowth(stats);
+const full = growth && fullRangeApr(growth, BigInt(stats.sqrtPriceX96 ?? 0)); // 0.07: full range earned 7%
+const cutWad = await triptych.feeCutWad();
+const wide = full && rangeApr(full, concentrationOf(0.2, 0.2) ?? 0, 1, cutWad); // 20% either side: about 10x
+
+// The range that holds a typical day's whole swing of the pair, either side of the price
+const swing = stats?.dailySwing;
+const typical = full && swing && rangeApr(full, concentrationOf(swing, swing) ?? 0, 1, cutWad);
+
+// A large position in a small pool dilutes its own APR: the pool's liquidity in range over that plus its own
+const mine = wide && wide * dilution(poolLiquidity, addedLiquidity);
+```
+
+`concentration(sqrtPriceX96, sqrtPaX96, sqrtPbX96)` takes a position's own bounds, and is 0 out of range: a position
+earns the APR only while the price is in its range. `keep` (the `1` above) is the DEX's share for liquidity providers:
+1 on Uniswap. Without the indexer, give `fullRangeApr` the change in the pool's own `feeGrowthGlobal0X128` and
+`feeGrowthGlobal1X128` between two reads and the seconds between them. `indexer.feeGrowth(pool, { interval: 86_400 })`
+is the same per bucket of time, for a chart: `poolFeeGrowth` reads each point as it reads the stats.
 
 A Fables pool's rewards APR for staked LPs, comparable to its fee APR:
 

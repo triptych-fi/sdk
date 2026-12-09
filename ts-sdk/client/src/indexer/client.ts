@@ -7,9 +7,11 @@ import type {
   CandleInterval,
   FablesPoolNow,
   FablesStakedRange,
+  FeeGrowthInterval,
   LiquidityCurve,
   LpSort,
   PoolDay,
+  PoolFeeGrowthPoint,
   PoolLp,
   PoolStats,
   PoolSwap,
@@ -138,6 +140,14 @@ export function createIndexerClient(config: IndexerConfig) {
 
     /** A pool's days, oldest first: TVL, volume, fees and fee APR for the latest `limit` (default 90, at most 365) */
     days: (pool: string, options: { limit?: number } = {}) => poolGet<PoolDay[]>(pool, "/days", options),
+
+    /**
+     * A pool's fee growth, oldest first: what it paid each unit of liquidity in range in each of the latest `limit`
+     * buckets (default 168, at most 1000) of `interval` seconds (default an hour), with the price after each. A
+     * range's fee APR over time: `fullRangeApr` of each point, times the range's `concentration`
+     */
+    feeGrowth: (pool: string, options: { interval?: FeeGrowthInterval; limit?: number } = {}) =>
+      poolGet<PoolFeeGrowthPoint[]>(pool, "/fee-growth", options),
 
     /** A pool's latest swaps (`kind: "swap"`, the default) or liquidity changes (`"liquidity"`), newest first; `limit` default 50, at most 200 */
     swaps: (pool: string, options: { kind?: "swap" | "liquidity"; limit?: number } = {}) =>

@@ -8,6 +8,7 @@ export * from "./portfolio";
 export * from "./position";
 export * from "./position-id";
 export * from "./prices";
+export * from "./range-apr";
 export * from "./rates";
 export * from "./rewards";
 export * from "./swap";

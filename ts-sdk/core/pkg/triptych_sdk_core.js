@@ -459,6 +459,44 @@ export function compoundMinimums(request) {
 }
 
 /**
+ * How many times more liquidity a dollar buys in a range than at full range, at the pool's sqrt price: 0 out of
+ * range.
+ *
+ * # Errors
+ *
+ * Throws for a malformed number.
+ * @param {string} sqrt_price_x96
+ * @param {string} sqrt_pa_x96
+ * @param {string} sqrt_pb_x96
+ * @returns {number}
+ */
+export function concentration(sqrt_price_x96, sqrt_pa_x96, sqrt_pb_x96) {
+    const ptr0 = passStringToWasm0(sqrt_price_x96, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(sqrt_pa_x96, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(sqrt_pb_x96, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    const ret = wasm.concentration(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0];
+}
+
+/**
+ * The concentration of a range `below` and `above` the price, as fractions of it (0.05 = 5%); undefined for a range
+ * with no width or a malformed one.
+ * @param {number} below
+ * @param {number} above
+ * @returns {number | undefined}
+ */
+export function concentrationOf(below, above) {
+    const ret = wasm.concentrationOf(below, above);
+    return ret[0] === 0 ? undefined : ret[1];
+}
+
+/**
  * The [`DebtInput`] of a debt (`HealthLogic._debtInput`).
  *
  * # Errors
@@ -579,6 +617,28 @@ export function depthWalk(segments_flat, walk) {
     var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
     return v2;
+}
+
+/**
+ * What a new position keeps of a range's APR once its own liquidity joins the pool's.
+ *
+ * # Errors
+ *
+ * Throws for a malformed number.
+ * @param {string} pool_liquidity
+ * @param {string} added
+ * @returns {number}
+ */
+export function dilution(pool_liquidity, added) {
+    const ptr0 = passStringToWasm0(pool_liquidity, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(added, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ret = wasm.dilution(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0];
 }
 
 /**
@@ -885,6 +945,34 @@ export function fullRange(spacing) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * What a full-range position earned in fees over `seconds`, scaled to a year, over its value: from what the pool
+ * paid each unit of liquidity in range in each token (the change in its fee growth, times 2^128) and its sqrt price.
+ * Undefined without a window or a price.
+ *
+ * # Errors
+ *
+ * Throws for a malformed number.
+ * @param {string} fee_growth0_x128
+ * @param {string} fee_growth1_x128
+ * @param {string} sqrt_price_x96
+ * @param {number} seconds
+ * @returns {number | undefined}
+ */
+export function fullRangeApr(fee_growth0_x128, fee_growth1_x128, sqrt_price_x96, seconds) {
+    const ptr0 = passStringToWasm0(fee_growth0_x128, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(fee_growth1_x128, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(sqrt_price_x96, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    const ret = wasm.fullRangeApr(ptr0, len0, ptr1, len1, ptr2, len2, seconds);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    return ret[0] === 0 ? undefined : ret[1];
 }
 
 /**
@@ -2370,6 +2458,29 @@ export function quoteForMin(min_out, slippage_bps) {
     } finally {
         wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
+}
+
+/**
+ * What a holder earns a year in a range while in range: the full-range APR times the range's concentration, times
+ * what the holder keeps (the DEX's LP share less the protocol's cut).
+ *
+ * # Errors
+ *
+ * Throws for a malformed number.
+ * @param {number} full_range_apr
+ * @param {number} concentration
+ * @param {number} keep
+ * @param {string} cut_wad
+ * @returns {number}
+ */
+export function rangeApr(full_range_apr, concentration, keep, cut_wad) {
+    const ptr0 = passStringToWasm0(cut_wad, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.rangeApr(full_range_apr, concentration, keep, ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0];
 }
 
 /**

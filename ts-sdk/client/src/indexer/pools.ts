@@ -34,6 +34,23 @@ export interface PoolStats {
    * liquidity in range; absent from an indexer older than December 2026
    */
   activeFeeApr?: number | null;
+  /** The pool's sqrt price (Q96), as a decimal string; absent from an indexer older than December 2026 */
+  sqrtPriceX96?: string;
+  /**
+   * What the pool paid each unit of liquidity in range over `feeGrowthSeconds`, in token0 and in token1 (base units,
+   * times 2^128, as decimal strings), summed from its swaps: for `fullRangeApr` (`poolFeeGrowth` reads them). Null
+   * until the indexer has seen a swap in the window; absent from an indexer older than December 2026
+   */
+  feeGrowth0X128?: string | null;
+  feeGrowth1X128?: string | null;
+  /** Seconds the fee growth covers: up to a day */
+  feeGrowthSeconds?: number | null;
+  /**
+   * How far the pair moves on a typical day: the day's high over its low, less one (0.055 = 5.5%), the median of the
+   * last 30 days in the pair's most-traded pool, so every pool of a pair has the same one. A range that wide either
+   * side of the price holds a typical day's whole swing. Null without a full day of candles
+   */
+  dailySwing?: number | null;
   /** Unix seconds */
   updatedAt?: number;
 }
@@ -102,6 +119,24 @@ export interface PoolDay {
 
 /** The candle sizes the indexer stores, in seconds: 1m, 5m, 15m, 1h, 4h, 1d, 1w */
 export type CandleInterval = 60 | 300 | 900 | 3600 | 14_400 | 86_400 | 604_800;
+
+/**
+ * What a pool paid each unit of liquidity in range in one bucket of time (`PoolStats` has the same for the last day):
+ * `time` is the bucket's start (unix seconds). `poolFeeGrowth` and `fullRangeApr` turn it into that bucket's APR
+ */
+export interface PoolFeeGrowthPoint {
+  time: number;
+  /** In token0 and in token1 (base units, times 2^128, as decimal strings) */
+  feeGrowth0X128: string;
+  feeGrowth1X128: string;
+  /** The bucket's length; less for the last one, still running */
+  feeGrowthSeconds: number;
+  /** The pool's sqrt price (Q96) after the bucket's last swap, as a decimal string */
+  sqrtPriceX96: string;
+}
+
+/** The bucket sizes fee growth is served in, in seconds: 1h, 4h, 1d, 1w */
+export type FeeGrowthInterval = 3600 | 14_400 | 86_400 | 604_800;
 
 /** A pool's liquidity profile around its price: bands of [tickLower, tickUpper, active liquidity as a decimal string], lowest first */
 export interface LiquidityCurve {

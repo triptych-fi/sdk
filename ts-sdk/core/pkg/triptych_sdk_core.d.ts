@@ -4008,6 +4008,22 @@ export function closedVsHold(request: ClosedVsHoldInput): number | undefined;
 export function compoundMinimums(request: CompoundRequest): TokenAmounts;
 
 /**
+ * How many times more liquidity a dollar buys in a range than at full range, at the pool's sqrt price: 0 out of
+ * range.
+ *
+ * # Errors
+ *
+ * Throws for a malformed number.
+ */
+export function concentration(sqrt_price_x96: string, sqrt_pa_x96: string, sqrt_pb_x96: string): number;
+
+/**
+ * The concentration of a range `below` and `above` the price, as fractions of it (0.05 = 5%); undefined for a range
+ * with no width or a malformed one.
+ */
+export function concentrationOf(below: number, above: number): number | undefined;
+
+/**
  * The [`DebtInput`] of a debt (`HealthLogic._debtInput`).
  *
  * # Errors
@@ -4060,6 +4076,15 @@ export function depositMinimums(band: DepositBand): TokenAmounts;
  * Throws for a malformed walk.
  */
 export function depthWalk(segments_flat: Float64Array, walk: DepthWalkRequest): Float64Array;
+
+/**
+ * What a new position keeps of a range's APR once its own liquidity joins the pool's.
+ *
+ * # Errors
+ *
+ * Throws for a malformed number.
+ */
+export function dilution(pool_liquidity: string, added: string): number;
 
 /**
  * A position's net yearly rate after an edit; undefined without margin.
@@ -4201,6 +4226,17 @@ export function flipPayoff(inputs: PayoffInputs): PayoffInputs;
  * Throws for a spacing below 1.
  */
 export function fullRange(spacing: number): TickRange;
+
+/**
+ * What a full-range position earned in fees over `seconds`, scaled to a year, over its value: from what the pool
+ * paid each unit of liquidity in range in each token (the change in its fee growth, times 2^128) and its sqrt price.
+ * Undefined without a window or a price.
+ *
+ * # Errors
+ *
+ * Throws for a malformed number.
+ */
+export function fullRangeApr(fee_growth0_x128: string, fee_growth1_x128: string, sqrt_price_x96: string, seconds: number): number | undefined;
 
 /**
  * What a Triptych holder keeps of swap fees or rewards: the DEX's LP share (`keep`) less the protocol's cut.
@@ -4850,6 +4886,16 @@ export function priceToTick(price: number, decimals0: number, decimals1: number)
 export function quoteForMin(min_out: string, slippage_bps: string): string;
 
 /**
+ * What a holder earns a year in a range while in range: the full-range APR times the range's concentration, times
+ * what the holder keeps (the DEX's LP share less the protocol's cut).
+ *
+ * # Errors
+ *
+ * Throws for a malformed number.
+ */
+export function rangeApr(full_range_apr: number, concentration: number, keep: number, cut_wad: string): number;
+
+/**
  * A new range's fee APR over its size; undefined without size or liquidity.
  *
  * # Errors
@@ -5198,12 +5244,15 @@ export interface InitOutput {
     readonly closedPnl: (a: number, b: number, c: number, d: number) => number;
     readonly closedVsHold: (a: any) => [number, number, number, number];
     readonly compoundMinimums: (a: any) => [number, number, number];
+    readonly concentration: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly concentrationOf: (a: number, b: number) => [number, number];
     readonly debtInput: (a: any) => [number, number, number];
     readonly debtSwitch: (a: any) => [number, number, number];
     readonly debtWithFee: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly depositMaximums: (a: any) => [number, number, number];
     readonly depositMinimums: (a: any) => [number, number, number];
     readonly depthWalk: (a: number, b: number, c: any) => [number, number, number, number];
+    readonly dilution: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly editApr: (a: any) => [number, number, number, number];
     readonly editMaxLeverage: (a: any) => [number, number, number, number];
     readonly entryUsdPrices: (a: any) => [number, number, number];
@@ -5220,6 +5269,7 @@ export interface InitOutput {
     readonly fitToRange: (a: any) => [number, number, number];
     readonly flipPayoff: (a: any) => [number, number, number];
     readonly fullRange: (a: number) => [number, number, number];
+    readonly fullRangeApr: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly holderKeep: (a: number, b: number, c: number) => [number, number, number];
     readonly impermanentLoss: (a: any) => [number, number, number, number];
     readonly inRange: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
@@ -5293,6 +5343,7 @@ export interface InitOutput {
     readonly priceImpact: (a: number, b: number) => number;
     readonly priceToTick: (a: number, b: number, c: number) => number;
     readonly quoteForMin: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly rangeApr: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly rangeFeeApr: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly rangeSwap: (a: any) => [number, number, number];
     readonly rawSqrtPrice: (a: number, b: number) => [number, number, number];

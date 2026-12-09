@@ -11,6 +11,7 @@ pub mod payoff;
 pub mod pnl;
 pub mod portfolio;
 pub mod position;
+pub mod range_apr;
 pub mod rates;
 pub mod rewards;
 pub mod swap;

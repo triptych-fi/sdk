@@ -32,18 +32,21 @@ test("requests carry lowercase addresses and only the options given", async () =
     [`/pools/${COLLATERAL.toLowerCase()}/candles`]: [],
     [`/pools/${COLLATERAL.toLowerCase()}/lps`]: [],
     [`/pools/${COLLATERAL.toLowerCase()}/days`]: [],
+    [`/pools/${COLLATERAL.toLowerCase()}/fee-growth`]: [],
   });
   await indexer.flows(ACCOUNT);
   await indexer.trades({ account: ACCOUNT, deployment: "uniswap-v3", limit: 10 });
   await indexer.candles(COLLATERAL, { interval: 3600, before: 1700000000 });
   await indexer.poolLps(COLLATERAL, { sort: "pnl", direction: "asc", openOnly: true });
   await indexer.days(COLLATERAL, { limit: 30 });
+  await indexer.feeGrowth(COLLATERAL, { interval: 86_400, limit: 30 });
   assert.deepEqual(asked, [
     `/flows?account=${ACCOUNT.toLowerCase()}`,
     `/trades?account=${ACCOUNT.toLowerCase()}&deployment=uniswap-v3&limit=10`,
     `/pools/${COLLATERAL.toLowerCase()}/candles?interval=3600&before=1700000000`,
     `/pools/${COLLATERAL.toLowerCase()}/lps?sort=pnl&dir=asc&open=1`,
     `/pools/${COLLATERAL.toLowerCase()}/days?limit=30`,
+    `/pools/${COLLATERAL.toLowerCase()}/fee-growth?interval=86400&limit=30`,
   ]);
 });
 
