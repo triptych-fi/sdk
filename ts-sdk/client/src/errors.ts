@@ -13,7 +13,8 @@ import { BaseError, ContractFunctionRevertedError } from "viem";
  * - `NOTHING_TO_DO`: the intent would change nothing (no fees to collect, no debt to repay, …)
  * - `REVERTED`: the transaction would revert; `details.errorName` is the contract's error
  * - `INDEXER_UNAVAILABLE`: the indexer, or Fables' proofs file, could not be reached or answered with an error
- *   (`details.status`); nothing on chain is affected, and every intent works without it
+ *   (`details.status`), or the proofs file is older than the chain's last two roots; nothing on chain is affected,
+ *   and every intent works without it
  * - `NO_ROUTE`: no aggregator quoted the swap, or every route it built would revert
  * - `PRICE_MOVED`: the swap, quoted or simulated now, pays less than the minimum asked for (`details.received`)
  * - `UNSAFE_ROUTE`: a built swap would take more than the amount sold or send the wrong ETH: refused, never sent

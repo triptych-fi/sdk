@@ -12,6 +12,7 @@ import {
   encodeFablesMintData,
   encodeV4MintData,
   FABLES_ACTION_SETTLE_REWARDS,
+  fablesAccountRewards,
   fablesAdapterAbi,
   fablesEmissionStreamAbi,
   fablesPoolRewards,
@@ -150,14 +151,18 @@ test("a Fables claim first claims what Fables settled to the position's account,
   assert.deepEqual(decodeFunctionData({ abi: fablesAdapterAbi, data: pay!.data }).args, [ACCOUNT, 7n, ACCOUNT]);
 });
 
-test("a Fables claim skips the settlement when the leaf is claimed, the file names another root, or it can't be read", async () => {
+test("a Fables claim skips the settlement when the leaf is claimed, the file is of neither of the last two roots, or it can't be read", async () => {
   serveProofs(proofsFile);
   const claimed = await claimRewards(claimClient(40n, ROOT, 700n), { account: ACCOUNT, id: 7n });
   assert.equal(claimed.preview.settling, 0n);
   assert.equal((await claimed.calls()).length, 1);
 
-  const posting = await claimRewards(claimClient(40n, `0x${"ef".repeat(32)}`, 0n), { account: ACCOUNT, id: 7n });
-  assert.equal(posting.preview.settling, 0n);
+  const outdated = await claimRewards(claimClient(40n, `0x${"ef".repeat(32)}`, 0n), { account: ACCOUNT, id: 7n });
+  assert.equal(outdated.preview.settling, 0n);
+  assert.deepEqual(
+    outdated.warnings.map((w) => w.code),
+    ["PROOFS_UNAVAILABLE"],
+  );
 
   // The file read above is the chain's root still: it isn't read again, so its host being down changes nothing
   serveProofs({}, false);
@@ -176,6 +181,34 @@ test("a Fables claim skips the settlement when the leaf is claimed, the file nam
     claimRewards(claimClient(0n, ROOT, 0n), { account: ACCOUNT, id: 7n, proofsUrl: elsewhere }),
     fails("NOTHING_TO_DO"),
   );
+});
+
+/** The stream's roots by sequence, the last one the latest; `claimed` of the position account's leaf */
+const streamClient = (roots: Hex[], claimed: bigint) =>
+  clientWith(({ functionName, args }) => {
+    if (functionName === "rootCount") return BigInt(roots.length);
+    if (functionName === "rootAt") return [roots[Number(args?.[0])], 0n, 0n];
+    if (functionName === "keyOf") return `0x${"cd".repeat(32)}`;
+    if (functionName === "claimedOf") return claimed;
+    throw new Error(`unexpected ${functionName}`);
+  });
+
+test("while Fables has posted a root and not yet its file, the file of the root before still counts and claims", async () => {
+  const posted: Hex = `0x${"ef".repeat(32)}`;
+  const url = "https://proxy.example/fables/root-before.json";
+  serveProofs(proofsFile);
+  const rewards = await fablesAccountRewards(streamClient([ROOT, posted], 300n), POSITION_ACCOUNT, url);
+  assert.deepEqual(rewards, { earned: 700n, claimed: 300n, unclaimed: 400n, leaf: { cumulative: 700n, proof: PROOF } });
+  const settlement = await fablesSettlement(streamClient([ROOT, posted], 300n), POSITION_ACCOUNT, url);
+  assert.equal(settlement?.unclaimed, 400n);
+  assert.deepEqual(settlement?.args, [0, BigInt(POSITION_ACCOUNT), 700n, PROOF]);
+
+  // Two roots behind: the stream may not pay it any more, and the amount is not shown as nothing
+  const older = streamClient([ROOT, posted, `0x${"12".repeat(32)}`], 300n);
+  await assert.rejects(fablesAccountRewards(older, POSITION_ACCOUNT, url), fails("INDEXER_UNAVAILABLE"));
+  // The only root ever posted has no root before it
+  const first = streamClient([posted], 0n);
+  await assert.rejects(fablesAccountRewards(first, POSITION_ACCOUNT, url), fails("INDEXER_UNAVAILABLE"));
 });
 
 /** `claimClient` on a router that settles in the same call */

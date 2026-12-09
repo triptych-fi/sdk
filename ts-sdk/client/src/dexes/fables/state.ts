@@ -112,7 +112,7 @@ export type ProofsUrl = string | ((positionAccount: Address, root?: Hex) => stri
 
 /** What Fables' emission stream holds for an account: FABLES in base units */
 export interface FablesAccountRewards {
-  /** Everything Fables' latest root credits the account, claimed or not */
+  /** Everything the published file's root credits the account, claimed or not */
   earned: bigint;
   /** What it has claimed */
   claimed: bigint;
@@ -123,13 +123,14 @@ export interface FablesAccountRewards {
 }
 
 /**
- * The FABLES Fables' latest root credits `account`, and how much of it is claimed. An account is a wallet staking
+ * The FABLES Fables' published file credits `account`, and how much of it is claimed. An account is a wallet staking
  * on Fables itself, or a Triptych position's own account (`FablesState.account`): Fables pays an account one sum
- * for all it has staked, never per position. Undefined on a chain without the stream, before its first root, or
- * while the published file and the chain name different roots (one is being posted: try again within the hour).
- * `proofsUrl`: a browser's proxy of {@link FABLES_PROOFS_URL}
+ * for all it has staked, never per position. Undefined on a chain without the stream or before its first root.
+ * Fables posts a root on chain a few minutes before its file: until then the file is of the root before, which the
+ * stream still pays, so its amounts and its leaf are used. `proofsUrl`: a browser's proxy of {@link FABLES_PROOFS_URL}
  *
- * @throws TriptychError `INDEXER_UNAVAILABLE` when the proofs file can't be read
+ * @throws TriptychError `INDEXER_UNAVAILABLE` when the proofs file can't be read, or is of neither of the chain's last
+ *         two roots
  */
 export async function fablesAccountRewards(
   client: BaseClient,
@@ -153,13 +154,15 @@ export async function fablesAccountRewards(
     ),
   ]);
   if (count === 0n) return undefined;
+  const rootAt = (seq: bigint) =>
+    once(publicClient, `fablesRoot:${streamKey}:${seq}`, () =>
+      publicClient.readContract({ ...stream, functionName: "rootAt", args: [seq] }),
+    );
   const [[root], claimed] = await Promise.all([
-    once(publicClient, `fablesRoot:${streamKey}:${count - 1n}`, () =>
-      publicClient.readContract({ ...stream, functionName: "rootAt", args: [count - 1n] }),
-    ),
+    rootAt(count - 1n),
     publicClient.readContract({ ...stream, functionName: "claimedOf", args: [key] }),
   ]);
-  const ofRoot = (file: ProofsFile) => file.root.toLowerCase() === root.toLowerCase();
+  const ofRoot = (file: ProofsFile) => sameRoot(file.root, root);
   let file = firstFile;
   // The file kept is an earlier root's: Fables has posted another since
   if (!ofRoot(file) && kept) file = await fetchProofs(firstUrl);
@@ -167,8 +170,22 @@ export async function fablesAccountRewards(
     const retryUrl = proofsUrl(account, root);
     if (retryUrl !== firstUrl) file = await fetchProofs(retryUrl);
   }
-  if (!ofRoot(file)) return undefined;
-  keepProofs(firstUrl, file);
+  if (ofRoot(file)) {
+    keepProofs(firstUrl, file);
+  } else {
+    // The latest root's file isn't published yet: the file is used only if it is of the root before
+    const [before] = count > 1n ? await rootAt(count - 2n) : [undefined];
+    if (!before || !sameRoot(file.root, before)) {
+      throw new TriptychError(
+        "INDEXER_UNAVAILABLE",
+        "Fables' proofs file is of neither of the chain's last two roots",
+        {
+          url: firstUrl,
+          root: file.root,
+        },
+      );
+    }
+  }
   const found = file.leaves.find((l) => l.kind === 0 && BigInt(l.id) === id);
   const earned = found ? BigInt(found.cumulative) : claimed;
   return {
@@ -180,12 +197,12 @@ export async function fablesAccountRewards(
 }
 
 /**
- * What Fables' latest root settled to `positionAccount` (`FablesState.account`) and is still unclaimed, with the claim
- * that mints it there. Undefined without any, on a chain without the stream, or while the published file and the chain
- * name different roots (one is being posted: try again within the hour). `proofsUrl`: a browser's proxy of
- * {@link FABLES_PROOFS_URL}
+ * What Fables settled to `positionAccount` (`FablesState.account`) and is still unclaimed, with the claim that mints
+ * it there: {@link fablesAccountRewards}' leaf. Undefined without any, or on a chain without the stream. `proofsUrl`:
+ * a browser's proxy of {@link FABLES_PROOFS_URL}
  *
- * @throws TriptychError `INDEXER_UNAVAILABLE` when the proofs file can't be read
+ * @throws TriptychError `INDEXER_UNAVAILABLE` when the proofs file can't be read, or is of neither of the chain's last
+ *         two roots
  */
 export async function fablesSettlement(
   client: BaseClient,
@@ -209,7 +226,8 @@ export async function fablesSettlement(
  * to the last holder once the position has closed). 0 without any. `positionAccount`: `FablesState.account`, read
  * when not given
  *
- * @throws TriptychError `INDEXER_UNAVAILABLE` when the proofs file can't be read
+ * @throws TriptychError `INDEXER_UNAVAILABLE` when the proofs file can't be read, or is of neither of the chain's last
+ *         two roots
  */
 export async function fablesSettlingShare(
   client: BaseClient,
@@ -243,6 +261,8 @@ export async function fablesSettlingShare(
   const last = await publicClient.readContract({ ...adapter, functionName: "lastHolder", args: [id] });
   return sameToken(last, account) ? afterCut(settlement.unclaimed) : 0n;
 }
+
+const sameRoot = (a: Hex, b: Hex) => a.toLowerCase() === b.toLowerCase();
 
 const MAX_PROOFS_KEPT = 64;
 /** The proofs last read from each URL: Fables posts a root an hour, so a file is read again only once the chain names another */
