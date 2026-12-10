@@ -221,3 +221,43 @@ export interface PoolLp {
 
 /** What `poolLps` orders by */
 export type LpSort = "value" | "deposited" | "pnl" | "lppnl";
+
+/** What global `lps` orders by */
+export type GlobalLpSort = "value" | "fees" | "deposited" | "pnl" | "lppnl";
+
+/** One pool an LP holds open liquidity in */
+export interface GlobalLpPoolRef {
+  key: string;
+  dex: string;
+  valueUsd: number;
+}
+
+/** A wallet's open LP positions summed across all matching indexed pools */
+export interface GlobalLpRow extends PoolLp {
+  /** Collected fees + uncollected fees + rewards USD: what `sort: "fees"` orders by */
+  totalFeesUsd: number;
+  /** Pools this wallet holds open liquidity in, largest first */
+  pools: GlobalLpPoolRef[];
+}
+
+/** One page of the global LP leaderboard */
+export interface GlobalLpsPage {
+  rows: GlobalLpRow[];
+  /** Total matching unique LP wallets across all pages */
+  total: number;
+  /** Indexed pools included in this snapshot/filter */
+  poolCount: number;
+  /** Unix seconds when the server's snapshot was computed */
+  updatedAt: number;
+}
+
+/** Query options for `indexer.lps()` */
+export interface GlobalLpsFilter {
+  sort?: GlobalLpSort;
+  direction?: "asc" | "desc";
+  limit?: number;
+  offset?: number;
+  dex?: string | readonly string[];
+  pools?: readonly string[];
+  q?: string;
+}

@@ -194,3 +194,50 @@ export interface Borrower {
   /** Unix seconds */
   updatedAt: number;
 }
+
+/** One point of a top account's leaderboard curve */
+export interface LeaderboardPoint {
+  /** Unix seconds */
+  time: number;
+  value: number;
+}
+
+/** One account's row returned by `GET /leaderboard` */
+export interface LeaderboardRow {
+  rank: number;
+  account: string;
+  feesEarnedUsd: number;
+  pnlUsd: number;
+  closed: number;
+  closedInProfit: number;
+  profitShare: number | null;
+  trades: number;
+  volumeUsd: number;
+  topPairs: string[];
+  style: "balanced" | "long" | "short" | null;
+  curve: LeaderboardPoint[];
+}
+
+/** One page returned by `GET /leaderboard` */
+export interface LeaderboardPage {
+  leaders: LeaderboardRow[];
+  total: number;
+  totals: {
+    trades: number;
+    volumeUsd: number;
+    feesEarnedUsd: number;
+    liquidations: number;
+    accounts: number;
+  };
+}
+
+/** Query options for `indexer.leaderboard()` */
+export interface LeaderboardFilter {
+  since?: number;
+  order?: "feesEarned" | "pnl";
+  limit?: number;
+  offset?: number;
+  deployment?: string;
+  pairKeys?: readonly string[];
+  q?: string;
+}

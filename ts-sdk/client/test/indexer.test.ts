@@ -50,6 +50,46 @@ test("requests carry lowercase addresses and only the options given", async () =
   ]);
 });
 
+test("lps passes global sort, pagination, dex, pool keys and search query", async () => {
+  const { indexer, asked } = fake({
+    "/lps": { rows: [], total: 0, poolCount: 0, updatedAt: 1700000000 },
+  });
+  await indexer.lps({
+    sort: "fees",
+    direction: "desc",
+    limit: 50,
+    offset: 100,
+    dex: ["uniswap-v3", "fables"],
+    pools: [COLLATERAL],
+    q: " 0xabcd ",
+  });
+  assert.deepEqual(asked, [
+    `/lps?sort=fees&dir=desc&limit=50&offset=100&dex=uniswap-v3%2Cfables&pools=${COLLATERAL.toLowerCase()}&q=0xabcd`,
+  ]);
+});
+
+test("leaderboard passes since, order, pagination, pairKeys and q", async () => {
+  const { indexer, asked } = fake({
+    "/leaderboard": {
+      leaders: [],
+      total: 0,
+      totals: { trades: 0, volumeUsd: 0, feesEarnedUsd: 0, liquidations: 0, accounts: 0 },
+    },
+  });
+  await indexer.leaderboard({
+    since: 1700000000,
+    order: "pnl",
+    limit: 100,
+    offset: 0,
+    deployment: "uniswap-v3",
+    pairKeys: [COLLATERAL],
+    q: "0xabcd",
+  });
+  assert.deepEqual(asked, [
+    `/leaderboard?since=1700000000&order=pnl&limit=100&offset=0&deployment=uniswap-v3&pairKeys=${COLLATERAL.toLowerCase()}&q=0xabcd`,
+  ]);
+});
+
 test("fablesPools keys each pool by its lowercase id", async () => {
   const pool = {
     sqrtPriceX96: "79228162514264337593543950336",

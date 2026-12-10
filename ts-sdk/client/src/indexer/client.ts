@@ -8,6 +8,8 @@ import type {
   FablesPoolNow,
   FablesStakedRange,
   FeeGrowthInterval,
+  GlobalLpsFilter,
+  GlobalLpsPage,
   LiquidityCurve,
   LpSort,
   PoolDay,
@@ -20,6 +22,8 @@ import type {
 import {
   type Borrower,
   type HeldPosition,
+  type LeaderboardFilter,
+  type LeaderboardPage,
   type LiquidatedPosition,
   type OpenPositionRow,
   type PositionFlow,
@@ -203,6 +207,21 @@ export function createIndexerClient(config: IndexerConfig) {
       }),
 
     /**
+     * Paginated global LP leaderboard across every supported pool, pre-indexed on the server.
+     * `limit` default 50 (max 200), `offset` default 0; filterable by `dex`, `pools` and wallet substring `q`
+     */
+    lps: (filter: GlobalLpsFilter = {}) =>
+      get<GlobalLpsPage>("/lps", {
+        sort: filter.sort,
+        dir: filter.direction,
+        limit: filter.limit,
+        offset: filter.offset,
+        dex: typeof filter.dex === "string" ? filter.dex : filter.dex?.length ? filter.dex.join(",") : undefined,
+        pools: filter.pools?.length ? filter.pools.map(poolKey).join(",") : undefined,
+        q: filter.q?.trim() || undefined,
+      }),
+
+    /**
      * The liquidity staked in each range of every Fables pool, by pool id (lowercase), from the hooks' stake events:
      * what `fablesStream` takes as a pool's `ranges`
      */
@@ -232,6 +251,21 @@ export function createIndexerClient(config: IndexerConfig) {
         ...filter,
         account: filter.account && address(filter.account),
         pairKey: filter.pairKey?.toLowerCase(),
+      }),
+
+    /**
+     * Server-ranked leaderboard over `[since, now]` computed at request time with `@triptych/sdk-core` math.
+     * `limit` default 100 (max 500), `offset` default 0
+     */
+    leaderboard: (filter: LeaderboardFilter = {}) =>
+      get<LeaderboardPage>("/leaderboard", {
+        since: filter.since,
+        order: filter.order,
+        limit: filter.limit,
+        offset: filter.offset,
+        deployment: filter.deployment,
+        pairKeys: filter.pairKeys?.length ? filter.pairKeys.map((k) => k.toLowerCase()).join(",") : undefined,
+        q: filter.q?.trim() || undefined,
       }),
 
     /**
