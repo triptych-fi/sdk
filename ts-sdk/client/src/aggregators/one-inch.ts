@@ -128,5 +128,5 @@ export function oneInch(options: OneInchOptions) {
     };
   }
 
-  return pinned("1inch", "1inch", chain.contracts["1inch"], quote);
+  return pinned("1inch", "1inch", "https://1inch.com", chain.contracts["1inch"], quote);
 }

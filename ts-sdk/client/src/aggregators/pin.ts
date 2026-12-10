@@ -14,6 +14,7 @@ const same = (a: string | undefined, b: string) => typeof a === "string" && a.to
 export function pinned(
   id: AggregatorId,
   name: string,
+  website: string,
   contract: Address,
   quote: (ask: SwapAsk) => Promise<AggregatorQuote | null>,
 ): Aggregator {
@@ -36,7 +37,7 @@ export function pinned(
           without: () => q.without().then(pin),
         }
       : null;
-  return { id, name, contract, quote: (ask) => quote(ask).then(pin, () => null) };
+  return { id, name, website, contract, quote: (ask) => quote(ask).then(pin, () => null) };
 }
 
 /** Slippage off `amount`, rounded down, as the aggregators apply it */

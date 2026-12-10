@@ -141,5 +141,5 @@ export function velora({ chainId, publicClient, partner = "triptych" }: VeloraOp
     };
   }
 
-  return pinned("velora", "Velora", chain.contracts.velora, quote);
+  return pinned("velora", "Velora", "https://www.velora.xyz", chain.contracts.velora, quote);
 }

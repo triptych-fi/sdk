@@ -67,6 +67,7 @@ const fakeQuote = (amountOut: bigint, next: AggregatorQuote | null = null): Aggr
 const fakeAggregator = (quote: AggregatorQuote | null): Aggregator => ({
   id: "kyber",
   name: "fake",
+  website: "https://example.com",
   contract: ROUTER_AGGREGATORS.kyberSwap,
   quote: async () => quote,
 });

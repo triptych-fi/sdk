@@ -142,5 +142,5 @@ export function zeroEx(options: ZeroExOptions) {
     };
   }
 
-  return pinned("0x", "0x", chain.contracts["0x"], quote);
+  return pinned("0x", "0x", "https://0x.org", chain.contracts["0x"], quote);
 }

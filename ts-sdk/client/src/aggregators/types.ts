@@ -99,6 +99,8 @@ export interface Aggregator {
   id: AggregatorId;
   /** Its name, for people */
   name: string;
+  /** Its website, to link a route to */
+  website: string;
   /** The one contract it may be approved or sent to on this chain */
   contract: Address;
   /** Its best route for `ask`; null when it has none, is down, or names another contract */

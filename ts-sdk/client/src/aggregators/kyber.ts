@@ -147,5 +147,5 @@ export function kyber({ chainId, clientId }: KyberOptions): Aggregator {
     };
   }
 
-  return pinned("kyber", "KyberSwap", chain.contracts.kyber, quote);
+  return pinned("kyber", "KyberSwap", "https://kyberswap.com", chain.contracts.kyber, quote);
 }

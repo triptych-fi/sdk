@@ -111,5 +111,5 @@ export function openOcean({ chainId, publicClient, proxyUrl }: OpenOceanOptions)
     };
   }
 
-  return pinned("openocean", "OpenOcean", chain.contracts.openocean, quote);
+  return pinned("openocean", "OpenOcean", "https://openocean.finance", chain.contracts.openocean, quote);
 }
