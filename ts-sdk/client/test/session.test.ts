@@ -27,6 +27,7 @@ import {
   keyRelay,
   NO_POLICY_MATCH,
   type SessionApproval,
+  SPONSORSHIP_LIMIT_REACHED,
   sessionKeyStatus,
   sessionRelay,
 } from "../src/session";
@@ -381,6 +382,14 @@ const httpError = (status: number | undefined, details: string) =>
 test("ZeroDev's no-policy answer is a refusal", () => {
   assert.equal(isSponsorshipRefusal(rpcError(-32500, NO_POLICY_MATCH)), true);
   assert.equal(isSponsorshipRefusal(rpcError(-32602, `paymaster error: ${NO_POLICY_MATCH}`)), true);
+});
+
+test("ZeroDev's used-up monthly limit is a refusal, though it comes as an HTTP error", () => {
+  const body = '"You have hit your monthly gas sponsorship limit. Please upgrade your billing plan."';
+  assert.ok(body.includes(SPONSORSHIP_LIMIT_REACHED));
+  for (const status of [400, 402, 403, 429, undefined])
+    assert.equal(isSponsorshipRefusal(httpError(status, body)), true, String(status));
+  assert.equal(isSponsorshipRefusal(rpcError(-32500, body)), true);
 });
 
 test("an action that fails anyway is not a refusal", () => {

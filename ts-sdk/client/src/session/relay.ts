@@ -180,19 +180,26 @@ const text = (e: object, key: string): string | undefined => {
 
 /**
  * ZeroDev's answer when no gas policy covers an action, as its paymaster returns it to `zd_sponsorUserOperation` (the
- * text Dynamic's ZeroDev SDK checks in `isGasSponsorshipError`). The only refusal confirmed so far: a used-up limit's
- * wording is unknown, so it surfaces as an error, with ZeroDev's own words, rather than being guessed at
+ * text Dynamic's ZeroDev SDK checks in `isGasSponsorshipError`)
  */
 export const NO_POLICY_MATCH = "userOp did not match any gas sponsoring policies";
 
 /**
+ * ZeroDev's answer once the project's monthly sponsorship is used up: an HTTP error whose body is "You have hit your
+ * monthly gas sponsorship limit. Please upgrade your billing plan." (seen 2026-12-10)
+ */
+export const SPONSORSHIP_LIMIT_REACHED = "hit your monthly gas sponsorship limit";
+
+/**
  * Whether ZeroDev's paymaster refused to pay an action's gas, so the action can be prepared again unsponsored. Only for
- * errors from the paymaster's own call. True only for a JSON-RPC error whose message is a confirmed refusal
- * (`NO_POLICY_MATCH`); false for anything else: an HTTP status (a 429, a 5xx), a network failure, a simulation or
- * validation failure (an AA code, a revert), and every unknown error
+ * errors from the paymaster's own call. True only for a confirmed refusal: a JSON-RPC error saying no policy matched
+ * (`NO_POLICY_MATCH`), or an answer, HTTP status included, saying the monthly limit is used up
+ * (`SPONSORSHIP_LIMIT_REACHED`); false for anything else: any other HTTP status (a 429, a 5xx), a network failure, a
+ * simulation or validation failure (an AA code, a revert), and every unknown error
  */
 export function isSponsorshipRefusal(error: unknown): boolean {
   const links = chain(error);
+  if (links.some((e) => text(e, "details")?.includes(SPONSORSHIP_LIMIT_REACHED))) return true;
   // An HTTP failure carries its status: the relay didn't answer, it didn't refuse
   if (links.some((e) => typeof (e as { status?: unknown }).status === "number")) return false;
   // A JSON-RPC error answered by the paymaster: viem's RpcRequestError keeps the server's message in `details`

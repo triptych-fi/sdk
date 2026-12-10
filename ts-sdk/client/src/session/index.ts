@@ -8,6 +8,7 @@ export {
   NO_POLICY_MATCH,
   type RevertedAction,
   type SessionRelayOptions,
+  SPONSORSHIP_LIMIT_REACHED,
   sessionRelay,
 } from "./relay";
 export { createSessionWallet, returnGas, type SessionWallet, type SessionWalletConfig } from "./wallet";
