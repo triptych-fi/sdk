@@ -86,6 +86,9 @@ pub struct StatsTrade {
     /// Realized profit, on the trade that ended the position.
     #[cfg_attr(feature = "serde", serde(default))]
     pub pnl_usd: Option<f64>,
+    /// What a claim took in staking rewards, in USD: profit no close counts.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub rewards_usd: f64,
     /// Unix seconds.
     pub timestamp: u64,
 }
@@ -164,7 +167,7 @@ pub struct Leader {
     pub account: String,
     /// Fees its trades collected or compounded.
     pub fees_earned_usd: f64,
-    /// Realized profit of the positions it ended.
+    /// Realized profit of the positions it ended, plus the rewards it claimed.
     pub pnl_usd: f64,
     /// Positions it ended (closed, or liquidated to the end).
     pub closed: u32,
@@ -204,6 +207,7 @@ pub fn leaderboard(trades: &[StatsTrade], since: u64, order: LeaderboardOrder) -
         let Some(l) = leaders.get_mut(at) else { continue };
         l.trades = l.trades.saturating_add(1);
         l.fees_earned_usd += t.fees_earned_usd;
+        l.pnl_usd += t.rewards_usd;
         if let Some(pnl) = t.pnl_usd {
             l.pnl_usd += pnl;
             l.closed = l.closed.saturating_add(1);
@@ -392,6 +396,7 @@ mod tests {
             size_usd: size,
             fees_earned_usd: fees,
             pnl_usd: pnl,
+            rewards_usd: 0.0,
             timestamp,
         }
     }
@@ -506,5 +511,18 @@ mod tests {
         assert_eq!(a.total.size_usd_wad, each * U256::from(3_u8));
         let b = open.last().unwrap();
         assert_eq!((b.short.positions, b.total.positions), (1, 1));
+    }
+
+    #[test]
+    fn claimed_rewards_count_as_profit_but_close_nothing() {
+        let mut trades = sample();
+        trades.push(StatsTrade {
+            rewards_usd: 25.0,
+            ..trade("0xb", TradeKind::Claim, 0.0, 0.0, None, 220)
+        });
+        let by_pnl = leaderboard(&trades, 0, LeaderboardOrder::Pnl);
+        let b = by_pnl.iter().find(|l| l.account == "0xb").unwrap();
+        assert!((b.pnl_usd - -275.0).abs() < 1e-9);
+        assert_eq!((b.closed, b.closed_in_profit), (1, 0));
     }
 }

@@ -2590,7 +2590,7 @@ export interface Leader {
      */
     feesEarnedUsd: number;
     /**
-     * Realized profit of the positions it ended.
+     * Realized profit of the positions it ended, plus the rewards it claimed.
      */
     pnlUsd: number;
     /**
@@ -2882,6 +2882,10 @@ export interface StatsTrade {
      * Realized profit, on the trade that ended the position.
      */
     pnlUsd?: number | undefined;
+    /**
+     * What a claim took in staking rewards, in USD: profit no close counts.
+     */
+    rewardsUsd?: number;
     /**
      * Unix seconds.
      */
