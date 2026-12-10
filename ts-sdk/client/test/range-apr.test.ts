@@ -11,6 +11,7 @@ import {
   poolFeeGrowth,
   poolRangeApr,
   rangeApr,
+  typicalFullRangeApr,
 } from "../src/index";
 
 await loadCore();
@@ -44,6 +45,16 @@ test("a day of a live pool's fee growth reads as its full-range APR", () => {
   assert.ok(growth);
   near(fullRangeApr(growth, BigInt(POOL.sqrtPriceX96 ?? 0)), 0.0694, 0.0002);
   assert.equal(fullRangeApr({ ...growth, seconds: 0 }, Q96), null);
+});
+
+test("a typical day is the median day: two spikes move nothing", () => {
+  const growth = poolFeeGrowth(POOL);
+  assert.ok(growth);
+  const sqrt = BigInt(POOL.sqrtPriceX96 ?? 0);
+  const busy = { ...growth, growth0X128: growth.growth0X128 * 10n, growth1X128: growth.growth1X128 * 10n };
+  const week = [growth, busy, growth, growth, busy, growth, growth];
+  near(typicalFullRangeApr(week, sqrt), 0.0694, 0.0002);
+  assert.equal(typicalFullRangeApr([], sqrt), null);
 });
 
 test("a point of the indexer's fee growth history reads the same way", () => {

@@ -41,6 +41,26 @@ export const fullRangeApr = (growth: FeeGrowth, sqrtPriceX96: bigint): number | 
     growth.seconds,
   ) ?? null;
 
+/**
+ * `fullRangeApr` on a typical one of `windows` (the days of `indexer.feeGrowthOver`, say): the median of their rates,
+ * each at the pool price. A day or two of unusual trading doesn't move it; a change that lasts past half the windows
+ * does. Windows with no seconds (before the indexer's history) are left out. Null without any window or a price
+ *
+ * @example
+ * const [pool] = await indexer.feeGrowthOver({ hours: 24, count: 7 });
+ * const week = pool.windows.map(poolFeeGrowth).filter((w) => w !== null);
+ * const typical = typicalFullRangeApr(week, sqrtPriceX96);
+ */
+export const typicalFullRangeApr = (windows: readonly FeeGrowth[], sqrtPriceX96: bigint): number | null =>
+  core.typicalFullRangeApr({
+    windows: windows.map((w) => ({
+      feeGrowth0X128: w.growth0X128.toString(),
+      feeGrowth1X128: w.growth1X128.toString(),
+      seconds: w.seconds,
+    })),
+    sqrtPriceX96: sqrtPriceX96.toString(),
+  }) ?? null;
+
 /** What values a pool's liquidity in USD: its sqrt price, and its token1's USD price and decimals */
 export interface LiquidityPrice {
   sqrtPriceX96: bigint;

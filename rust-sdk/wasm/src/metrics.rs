@@ -490,6 +490,31 @@ pub fn full_range_apr(
     ))
 }
 
+/// Fee growth over windows of time, and the pool price it is valued at.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct TypicalFullRangeAprRequest {
+    /// Each window's fee growth.
+    pub windows: Vec<range_apr::FeeGrowthWindow>,
+    /// The pool's sqrt price.
+    pub sqrt_price_x96: U160,
+}
+
+/// `fullRangeApr` on a typical window: the median of the windows' rates, at the pool price. Undefined without any
+/// window or a price.
+///
+/// # Errors
+///
+/// Throws for a malformed number.
+#[wasm_bindgen(js_name = typicalFullRangeApr)]
+pub fn typical_full_range_apr(request: &Ts<TypicalFullRangeAprRequest>) -> Result<Option<f64>, JsError> {
+    let request = input(request)?;
+    Ok(range_apr::typical_full_range_apr(
+        &request.windows,
+        request.sqrt_price_x96,
+    ))
+}
+
 /// What staked liquidity earns in rewards a year at full range, over its value: `per_year_usd` paid to `liquidity`
 /// staked in range, over what that liquidity is worth at full range at the pool's sqrt price, with token1 at
 /// `token1_usd` a whole token of `decimals1` decimals. Undefined without liquidity or a price.

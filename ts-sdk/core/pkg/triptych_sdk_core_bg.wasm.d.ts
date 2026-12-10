@@ -152,6 +152,7 @@ export const toDebt: (a: number, b: number, c: number, d: number, e: number) => 
 export const toPrincipal: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
 export const toShares: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const typicalDailyMove: (a: number, b: number) => [number, number];
+export const typicalFullRangeApr: (a: any) => [number, number, number, number];
 export const usdValue: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
 export const utilization: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const valueAtPool: (a: any) => [number, number, number, number];

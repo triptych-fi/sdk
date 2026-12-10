@@ -3168,6 +3168,24 @@ export function typicalDailyMove(hourly_closes) {
 }
 
 /**
+ * `fullRangeApr` on a typical window: the median of the windows' rates, at the pool price. Undefined without any
+ * window or a price.
+ *
+ * # Errors
+ *
+ * Throws for a malformed number.
+ * @param {TypicalFullRangeAprRequest} request
+ * @returns {number | undefined}
+ */
+export function typicalFullRangeApr(request) {
+    const ret = wasm.typicalFullRangeApr(request);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    return ret[0] === 0 ? undefined : ret[1];
+}
+
+/**
  * USD value (1e18) of `amount` of a token at its USD price, rounded down, as hex.
  *
  * # Errors

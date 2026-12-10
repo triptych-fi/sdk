@@ -46,6 +46,42 @@ pub fn full_range_apr(
     Some((fees / value) * (SECONDS_PER_YEAR / seconds))
 }
 
+/// What a pool paid each unit of liquidity in range over one window of time (a day, say): the change in its fee
+/// growth in each token, times 2^128, and the seconds it covers.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
+#[cfg_attr(feature = "wasm", derive(tsify::Tsify))]
+pub struct FeeGrowthWindow {
+    /// In token0.
+    pub fee_growth0_x128: U256,
+    /// In token1.
+    pub fee_growth1_x128: U256,
+    /// The seconds it covers: 0 for a window before the pool's history starts.
+    pub seconds: f64,
+}
+
+/// [`full_range_apr`] on a typical one of `windows`: the median of their rates, each valued at the pool price
+/// `sqrt_price_x96`. A median, not a mean: a day or two of unusual trading doesn't move it, and a change that lasts
+/// past half the windows does. Windows with no seconds are left out. `None` without any window or a price.
+#[must_use]
+pub fn typical_full_range_apr(windows: &[FeeGrowthWindow], sqrt_price_x96: U160) -> Option<f64> {
+    let mut rates: Vec<f64> = windows
+        .iter()
+        .filter_map(|w| full_range_apr(w.fee_growth0_x128, w.fee_growth1_x128, sqrt_price_x96, w.seconds))
+        .collect();
+    rates.sort_by(f64::total_cmp);
+    // The upper half holds the middle rate, or the upper of the two middle ones when the count is even
+    let (lower, upper) = rates.split_at(rates.len() / 2);
+    match (lower.last(), upper.first()) {
+        (Some(&below), Some(&middle)) if lower.len() == upper.len() => Some(f64::midpoint(below, middle)),
+        (_, middle) => middle.copied(),
+    }
+}
+
 /// What staked liquidity earns in rewards a year at full range, over its value (0.07 = 7%): [`full_range_apr`] for
 /// rewards, so a range's rewards APR is this times its [`concentration`] ([`range_apr`]).
 ///
@@ -159,6 +195,28 @@ mod tests {
         ));
         assert_eq!(full_range_apr(growth0, growth1, sqrt, 0.0), None);
         assert_eq!(full_range_apr(growth0, growth1, U160::ZERO, DAY), None);
+    }
+
+    #[test]
+    fn the_typical_window_is_the_median_so_a_spike_moves_nothing() {
+        let sqrt = U160::from(1_u8) << 96;
+        let one = U256::from(1_u8) << 128;
+        // At price 1 a unit of full-range liquidity is worth 2 of token1: paid 0.002 of token1 a day is 0.1% a day
+        let day = |thousandths: u16| FeeGrowthWindow {
+            fee_growth0_x128: U256::ZERO,
+            fee_growth1_x128: one * U256::from(thousandths) / U256::from(1_000_u16),
+            seconds: DAY,
+        };
+        let rate = |thousandths: f64| thousandths / 2_000.0 * 365.0;
+        let week = [day(2), day(3), day(2), day(40), day(1), day(2), day(50)];
+        assert!(close(typical_full_range_apr(&week, sqrt).unwrap(), rate(2.0)));
+        // An even count takes the middle two; a window before the history starts is left out
+        let mut short = [day(1), day(2), day(4), day(8)];
+        assert!(close(typical_full_range_apr(&short, sqrt).unwrap(), rate(3.0)));
+        short[3].seconds = 0.0;
+        assert!(close(typical_full_range_apr(&short, sqrt).unwrap(), rate(2.0)));
+        assert_eq!(typical_full_range_apr(&[], sqrt), None);
+        assert_eq!(typical_full_range_apr(&week, U160::ZERO), None);
     }
 
     #[test]

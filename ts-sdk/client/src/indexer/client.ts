@@ -12,7 +12,7 @@ import type {
   LpSort,
   PoolDay,
   PoolFeeGrowthPoint,
-  PoolFeeGrowthWindow,
+  PoolFeeGrowthWindows,
   PoolLp,
   PoolStats,
   PoolSwap,
@@ -151,14 +151,15 @@ export function createIndexerClient(config: IndexerConfig) {
       poolGet<PoolFeeGrowthPoint[]>(pool, "/fee-growth", options),
 
     /**
-     * What every listed pool paid each unit of liquidity in range over its last `hours` (default 24, at most 720): a
-     * range's fee APR over a window the caller picks, with `poolFeeGrowth` and `fullRangeApr`. Empty while the indexer
-     * stores no fee growth
+     * What every listed pool paid each unit of liquidity in range in each of its last `count` windows (default 1) of
+     * `hours` (default 24), oldest first, the last ending now; at most 720 hours in all. A range's fee APR over them:
+     * `poolFeeGrowth` of each, then `fullRangeApr` or `typicalFullRangeApr`. Empty while the indexer stores none
      *
      * @example
-     * const week = await indexer.feeGrowthOver({ hours: 7 * 24 });
+     * const days = await indexer.feeGrowthOver({ hours: 24, count: 7 });
      */
-    feeGrowthOver: (options: { hours?: number } = {}) => get<PoolFeeGrowthWindow[]>("/fee-growth", options),
+    feeGrowthOver: (options: { hours?: number; count?: number } = {}) =>
+      get<PoolFeeGrowthWindows[]>("/fee-growth", options),
 
     /** A pool's latest swaps (`kind: "swap"`, the default) or liquidity changes (`"liquidity"`), newest first; `limit` default 50, at most 200 */
     swaps: (pool: string, options: { kind?: "swap" | "liquidity"; limit?: number } = {}) =>

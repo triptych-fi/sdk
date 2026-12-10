@@ -2095,6 +2095,20 @@ export interface LiquidationUsd {
 }
 
 /**
+ * Fee growth over windows of time, and the pool price it is valued at.
+ */
+export interface TypicalFullRangeAprRequest {
+    /**
+     * Each window's fee growth.
+     */
+    windows: FeeGrowthWindow[];
+    /**
+     * The pool's sqrt price.
+     */
+    sqrtPriceX96: U160;
+}
+
+/**
  * How [`max_leverage`] borrows.
  */
 export type LeverageBorrow = "pairRatio" | { single: Asset };
@@ -3458,6 +3472,25 @@ export interface OpenEarnings {
      * `net` over the margin.
      */
     roi: number;
+}
+
+/**
+ * What a pool paid each unit of liquidity in range over one window of time (a day, say): the change in its fee
+ * growth in each token, times 2^128, and the seconds it covers.
+ */
+export interface FeeGrowthWindow {
+    /**
+     * In token0.
+     */
+    feeGrowth0X128: U256;
+    /**
+     * In token1.
+     */
+    feeGrowth1X128: U256;
+    /**
+     * The seconds it covers: 0 for a window before the pool's history starts.
+     */
+    seconds: number;
 }
 
 /**
@@ -5135,6 +5168,16 @@ export function toShares(assets: string, total_assets: string, total_shares: str
 export function typicalDailyMove(hourly_closes: Float64Array): number | undefined;
 
 /**
+ * `fullRangeApr` on a typical window: the median of the windows' rates, at the pool price. Undefined without any
+ * window or a price.
+ *
+ * # Errors
+ *
+ * Throws for a malformed number.
+ */
+export function typicalFullRangeApr(request: TypicalFullRangeAprRequest): number | undefined;
+
+/**
  * USD value (1e18) of `amount` of a token at its USD price, rounded down, as hex.
  *
  * # Errors
@@ -5370,6 +5413,7 @@ export interface InitOutput {
     readonly toPrincipal: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly toShares: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly typicalDailyMove: (a: number, b: number) => [number, number];
+    readonly typicalFullRangeApr: (a: any) => [number, number, number, number];
     readonly usdValue: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly utilization: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly valueAtPool: (a: any) => [number, number, number, number];
