@@ -803,17 +803,9 @@ export interface EditAprInput {
      */
     debtUsdWad: U256;
     /**
-     * Its liquidity after.
+     * Its size after.
      */
-    liquidity: U256;
-    /**
-     * Its liquidity now (in the pool's active liquidity).
-     */
-    liquidityNow: U256;
-    /**
-     * The pool's active liquidity now.
-     */
-    poolLiquidity: U256;
+    sizeUsdWad: U256;
     /**
      * The pool price now.
      */
@@ -831,9 +823,10 @@ export interface EditAprInput {
      */
     staked: boolean;
     /**
-     * The pool's swap fees a year, in USD.
+     * Its range's fee APR while in range, over its size ([`range_apr`](super::range_apr::range_apr)), diluted by
+     * any liquidity the edit adds ([`dilution`](super::range_apr::dilution)).
      */
-    feesPerYearUsd: number;
+    feeApr: number;
     /**
      * Staked: the rewards the liquidity after the edit earns a year in range; `None` while unpriced (counted as 0).
      */
@@ -3493,14 +3486,6 @@ export interface PositionAprInput {
      */
     borrowAprWad: U256;
     /**
-     * Its liquidity.
-     */
-    liquidity: U256;
-    /**
-     * The pool's active liquidity, its own included.
-     */
-    poolLiquidity: U256;
-    /**
      * The pool price now.
      */
     sqrtPriceX96: U160;
@@ -3517,9 +3502,9 @@ export interface PositionAprInput {
      */
     staked: boolean;
     /**
-     * The pool's swap fees a year, in USD ([`fees_per_year`]).
+     * Its range's fee APR while in range, over its size ([`range_apr`](super::range_apr::range_apr)).
      */
-    feesPerYearUsd: number;
+    feeApr: number;
     /**
      * Staked: the rewards its liquidity earns a year in range, in USD; `None` while they cannot be priced.
      */

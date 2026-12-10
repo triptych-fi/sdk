@@ -135,6 +135,20 @@ export interface PoolFeeGrowthPoint {
   sqrtPriceX96: string;
 }
 
+/**
+ * What one pool paid each unit of liquidity in range over a window of hours the caller picks (`indexer.feeGrowthOver`):
+ * a range's fee APR over that window is `fullRangeApr` of it, at the pool's price (`PoolStats.sqrtPriceX96`)
+ */
+export interface PoolFeeGrowthWindow {
+  /** The pool, as `PoolStats.key` */
+  key: string;
+  /** In token0 and in token1 (base units, times 2^128, as decimal strings); "0" for a pool with no swap in the window */
+  feeGrowth0X128: string;
+  feeGrowth1X128: string;
+  /** The seconds it covers: the window, or less where the indexer's history starts inside it */
+  feeGrowthSeconds: number;
+}
+
 /** The bucket sizes fee growth is served in, in seconds: 1h, 4h, 1d, 1w */
 export type FeeGrowthInterval = 3600 | 14_400 | 86_400 | 604_800;
 

@@ -68,8 +68,6 @@ export interface RangeState {
   sqrtPriceX96: bigint;
   sqrtPaX96: bigint;
   sqrtPbX96: bigint;
-  /** The pool's active liquidity, the position's own included */
-  poolLiquidity: bigint;
   /** Staked in a gauge: earns rewards, not swap fees */
   staked: boolean;
 }
@@ -84,13 +82,13 @@ export interface PositionApr {
 }
 
 /**
- * A position's yearly rates: its share of the pool's yearly fees while in range (none staked), its rewards a year in
- * range (`rewardsPerYearUsd`, null while unpriced), less interest; null without size or margin
+ * A position's yearly rates: its range's fee APR on its size while in range (`feeApr`, from `rangeApr`; none staked),
+ * its rewards a year in range (`rewardsPerYearUsd`, null while unpriced), less interest; null without size or margin
  */
 export function positionApr(
-  position: { sizeUsdWad: bigint; equityUsdWad: bigint; debtUsdWad: bigint; borrowAprWad: bigint; liquidity: bigint },
+  position: { sizeUsdWad: bigint; equityUsdWad: bigint; debtUsdWad: bigint; borrowAprWad: bigint },
   range: RangeState,
-  feesPerYearUsd: number,
+  feeApr: number,
   rewardsPerYearUsd: number | null,
 ): PositionApr | null {
   const apr = core.positionApr({
@@ -98,43 +96,38 @@ export function positionApr(
     equityUsdWad: position.equityUsdWad.toString(),
     debtUsdWad: position.debtUsdWad.toString(),
     borrowAprWad: position.borrowAprWad.toString(),
-    liquidity: position.liquidity.toString(),
-    poolLiquidity: range.poolLiquidity.toString(),
     sqrtPriceX96: range.sqrtPriceX96.toString(),
     sqrtPaX96: range.sqrtPaX96.toString(),
     sqrtPbX96: range.sqrtPbX96.toString(),
     staked: range.staked,
-    feesPerYearUsd,
+    feeApr,
     rewardsPerYearUsd: rewardsPerYearUsd ?? undefined,
   });
   return apr ? { ...apr, rewards: apr.rewards ?? null } : null;
 }
 
 /**
- * A position's net yearly rate after an edit to `after` (its liquidity `liquidityNow` before it): fees on its new
- * share of the pool, rewards (`rewardsPerYearUsd` for the new liquidity, null counted as 0), less interest at
- * `borrowAprWad`, over the new margin; null without margin
+ * A position's net yearly rate after an edit to `after`: its range's fee APR (`feeApr`, from `rangeApr`, times the
+ * `dilution` of any liquidity the edit adds) on its new size, rewards (`rewardsPerYearUsd` for the new liquidity, null
+ * counted as 0), less interest at `borrowAprWad`, over the new margin; null without margin
  */
 export function editApr(
-  after: { liquidity: bigint; debtUsdWad: bigint; marginUsdWad: bigint },
-  liquidityNow: bigint,
+  after: { sizeUsdWad: bigint; debtUsdWad: bigint; marginUsdWad: bigint },
   range: RangeState,
   borrowAprWad: bigint,
-  feesPerYearUsd: number,
+  feeApr: number,
   rewardsPerYearUsd: number | null,
 ): number | null {
   return (
     core.editApr({
       marginUsdWad: after.marginUsdWad.toString(),
       debtUsdWad: after.debtUsdWad.toString(),
-      liquidity: after.liquidity.toString(),
-      liquidityNow: liquidityNow.toString(),
-      poolLiquidity: range.poolLiquidity.toString(),
+      sizeUsdWad: after.sizeUsdWad.toString(),
       sqrtPriceX96: range.sqrtPriceX96.toString(),
       sqrtPaX96: range.sqrtPaX96.toString(),
       sqrtPbX96: range.sqrtPbX96.toString(),
       staked: range.staked,
-      feesPerYearUsd,
+      feeApr,
       rewardsPerYearUsd: rewardsPerYearUsd ?? undefined,
       borrowAprWad: borrowAprWad.toString(),
     }) ?? null

@@ -189,10 +189,6 @@ pub struct PositionAprInput {
     pub debt_usd_wad: U256,
     /// The debt's average yearly rate ([`average_apr`]).
     pub borrow_apr_wad: U256,
-    /// Its liquidity.
-    pub liquidity: U256,
-    /// The pool's active liquidity, its own included.
-    pub pool_liquidity: U256,
     /// The pool price now.
     pub sqrt_price_x96: U160,
     /// One end of the range.
@@ -201,8 +197,8 @@ pub struct PositionAprInput {
     pub sqrt_pb_x96: U160,
     /// Staked in a gauge: earns rewards, not swap fees.
     pub staked: bool,
-    /// The pool's swap fees a year, in USD ([`fees_per_year`]).
-    pub fees_per_year_usd: f64,
+    /// Its range's fee APR while in range, over its size ([`range_apr`](super::range_apr::range_apr)).
+    pub fee_apr: f64,
     /// Staked: the rewards its liquidity earns a year in range, in USD; `None` while they cannot be priced.
     pub rewards_per_year_usd: Option<f64>,
 }
@@ -235,8 +231,8 @@ fn rewards_in_range(staked: bool, in_range: bool, rewards_per_year_usd: Option<f
     }
 }
 
-/// A position's yearly rates: its share of the pool's fees while in range (none staked), its rewards, its interest.
-/// `None` without size or margin.
+/// A position's yearly rates: its range's fee APR on its size while in range (none staked), its rewards, its
+/// interest. `None` without size or margin.
 #[must_use]
 pub fn position_apr(input: &PositionAprInput) -> Option<PositionApr> {
     let i = input;
@@ -250,16 +246,7 @@ pub fn position_apr(input: &PositionAprInput) -> Option<PositionApr> {
         return None;
     }
     let inside = in_range(i.sqrt_price_x96, i.sqrt_pa_x96, i.sqrt_pb_x96);
-    let share = if inside && !i.pool_liquidity.is_zero() {
-        to_f64(i.liquidity) / to_f64(i.pool_liquidity)
-    } else {
-        0.0
-    };
-    let fees_usd = if i.staked {
-        0.0
-    } else {
-        i.fees_per_year_usd * share.min(1.0)
-    };
+    let fees_usd = if inside && !i.staked { i.fee_apr * size } else { 0.0 };
     let rewards_usd = rewards_in_range(i.staked, inside, i.rewards_per_year_usd);
     let debt_usd = usd(i.debt_usd_wad);
     let borrow = usd(i.borrow_apr_wad);
@@ -284,12 +271,8 @@ pub struct EditAprInput {
     pub margin_usd_wad: I256,
     /// Its debt after.
     pub debt_usd_wad: U256,
-    /// Its liquidity after.
-    pub liquidity: U256,
-    /// Its liquidity now (in the pool's active liquidity).
-    pub liquidity_now: U256,
-    /// The pool's active liquidity now.
-    pub pool_liquidity: U256,
+    /// Its size after.
+    pub size_usd_wad: U256,
     /// The pool price now.
     pub sqrt_price_x96: U160,
     /// One end of the range.
@@ -298,16 +281,17 @@ pub struct EditAprInput {
     pub sqrt_pb_x96: U160,
     /// Staked in a gauge.
     pub staked: bool,
-    /// The pool's swap fees a year, in USD.
-    pub fees_per_year_usd: f64,
+    /// Its range's fee APR while in range, over its size ([`range_apr`](super::range_apr::range_apr)), diluted by
+    /// any liquidity the edit adds ([`dilution`](super::range_apr::dilution)).
+    pub fee_apr: f64,
     /// Staked: the rewards the liquidity after the edit earns a year in range; `None` while unpriced (counted as 0).
     pub rewards_per_year_usd: Option<f64>,
     /// The debt's average yearly rate.
     pub borrow_apr_wad: U256,
 }
 
-/// The position's net yearly rate after an edit: fees on its new share of the pool, rewards, less interest, over the
-/// new margin. `None` without margin.
+/// The position's net yearly rate after an edit: its range's fee APR on its new size, rewards, less interest, over
+/// the new margin. `None` without margin.
 #[must_use]
 pub fn edit_apr(input: &EditAprInput) -> Option<f64> {
     let i = input;
@@ -320,18 +304,14 @@ pub fn edit_apr(input: &EditAprInput) -> Option<f64> {
         return None;
     }
     let inside = in_range(i.sqrt_price_x96, i.sqrt_pa_x96, i.sqrt_pb_x96);
-    let pool = i
-        .pool_liquidity
-        .saturating_add(i.liquidity)
-        .saturating_sub(i.liquidity_now);
-    let share = if inside && !pool.is_zero() && !i.staked {
-        to_f64(i.liquidity) / to_f64(pool)
+    let fees = if inside && !i.staked {
+        i.fee_apr * usd(i.size_usd_wad)
     } else {
         0.0
     };
     let rewards = rewards_in_range(i.staked, inside, i.rewards_per_year_usd).unwrap_or(0.0);
     let borrow = usd(i.borrow_apr_wad);
-    Some((i.fees_per_year_usd * share.min(1.0) + rewards - borrow * usd(i.debt_usd_wad)) / margin)
+    Some((fees + rewards - borrow * usd(i.debt_usd_wad)) / margin)
 }
 
 /// A new position's earnings, projected.
@@ -496,18 +476,53 @@ mod tests {
             equity_usd_wad: I256::from_raw(wad(500)),
             debt_usd_wad: wad(500),
             borrow_apr_wad: wad(1) / U256::from(10_u8),
-            liquidity: U256::from(10_u8),
-            pool_liquidity: U256::from(100_u8),
             sqrt_price_x96: U160::from(5_u8),
             sqrt_pa_x96: U160::from(1_u8),
             sqrt_pb_x96: U160::from(9_u8),
             staked: true,
-            fees_per_year_usd: 10_000.0,
+            fee_apr: 0.3,
             rewards_per_year_usd: Some(200.0),
         };
         let apr = position_apr(&input).unwrap();
         assert!((apr.net - (200.0 - 50.0) / 500.0).abs() < 1e-12 && apr.fees == 0.0);
         input.sqrt_price_x96 = U160::from(9_u8);
         assert_eq!(position_apr(&input).unwrap().rewards, Some(0.0));
+    }
+
+    #[test]
+    fn unstaked_liquidity_earns_its_range_fee_apr_on_its_size_in_range() {
+        let mut input = PositionAprInput {
+            size_usd_wad: wad(1_000),
+            equity_usd_wad: I256::from_raw(wad(500)),
+            debt_usd_wad: wad(500),
+            borrow_apr_wad: wad(1) / U256::from(10_u8),
+            sqrt_price_x96: U160::from(5_u8),
+            sqrt_pa_x96: U160::from(1_u8),
+            sqrt_pb_x96: U160::from(9_u8),
+            staked: false,
+            fee_apr: 0.3,
+            rewards_per_year_usd: Some(0.0),
+        };
+        let apr = position_apr(&input).unwrap();
+        assert!((apr.fees - 0.3).abs() < 1e-12 && (apr.net - (300.0 - 50.0) / 500.0).abs() < 1e-12);
+        input.sqrt_price_x96 = U160::from(9_u8);
+        assert_eq!(position_apr(&input).unwrap().fees, 0.0);
+    }
+
+    #[test]
+    fn an_edit_earns_the_fee_apr_on_its_new_size() {
+        let input = EditAprInput {
+            margin_usd_wad: I256::from_raw(wad(500)),
+            debt_usd_wad: wad(1_500),
+            size_usd_wad: wad(2_000),
+            sqrt_price_x96: U160::from(5_u8),
+            sqrt_pa_x96: U160::from(1_u8),
+            sqrt_pb_x96: U160::from(9_u8),
+            staked: false,
+            fee_apr: 0.3,
+            rewards_per_year_usd: None,
+            borrow_apr_wad: wad(1) / U256::from(10_u8),
+        };
+        assert!((edit_apr(&input).unwrap() - (600.0 - 150.0) / 500.0).abs() < 1e-12);
     }
 }

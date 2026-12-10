@@ -277,6 +277,7 @@ export {
   type MarketValuePoint,
   type PoolDay,
   type PoolFeeGrowthPoint,
+  type PoolFeeGrowthWindow,
   type PoolLp,
   type PoolStats,
   type PoolSwap,
