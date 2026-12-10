@@ -368,6 +368,25 @@ const total = positionsSummary(marked); // each: its mark's size, equity and fee
 const share = timeInRange(candles.map((c) => [c.time, c.close]), lower, upper);
 ```
 
+The protocol across every account (a stats page): a window's volume, a leaderboard, what is open per direction:
+
+```ts
+import { activityTotals, leaderboard, openByMarket } from "@triptych/sdk";
+
+const since = Math.floor(Date.now() / 1000) - 7 * 86_400;
+const trades = await indexer.tradesSince(since); // every account's, read a page at a time
+
+// Trades that changed a size, their volume, the fees they earned, liquidations and accounts
+const week = activityTotals(trades, since);
+
+// Best first by fees earned (or "pnl"): fees, realized profit, positions closed and the share in profit
+const leaders = leaderboard(trades, since, "feesEarned");
+
+// Each market asked for, its open positions valued at its pool price and added up: balanced, long, short.
+// `market` is a position's `pool` as the indexer names it (a v4 id, or a v3 address padded to 32 bytes)
+const open = openByMarket(await indexer.openPositions(), [{ market: poolId, pricing }]);
+```
+
 Totals for a page's header: markets, a lender, an account:
 
 ```ts

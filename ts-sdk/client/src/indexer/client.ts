@@ -17,7 +17,16 @@ import type {
   PoolStats,
   PoolSwap,
 } from "./pools";
-import type { Borrower, HeldPosition, LiquidatedPosition, PositionFlow, Trade, TradingAccount } from "./positions";
+import {
+  type Borrower,
+  type HeldPosition,
+  type LiquidatedPosition,
+  type OpenPositionRow,
+  type PositionFlow,
+  type Trade,
+  type TradingAccount,
+  tradeCursor,
+} from "./positions";
 import type { DeploymentTvl, ProtocolDay } from "./protocol";
 
 /**
@@ -42,6 +51,19 @@ export interface IndexerStatus {
 }
 
 type Query = Record<string, string | number | boolean | undefined>;
+
+/** What `indexer.trades` narrows to */
+export interface TradesFilter {
+  account?: string;
+  deployment?: string;
+  pairKey?: string;
+  /** Only trades at or after this time, unix seconds */
+  since?: number;
+  /** Start after this trade (`tradeCursor`): the next page */
+  before?: string;
+  /** Default 50, at most 1000 */
+  limit?: number;
+}
 
 /** A pool address (20 bytes: v3) or pool id (32 bytes: v4) */
 const POOL_KEY = /^0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/;
@@ -201,13 +223,48 @@ export function createIndexerClient(config: IndexerConfig) {
     /** One Fables pool's staked ranges */
     fablesPoolStaked: (poolId: string) => get<FablesStakedRange[]>(`/fables/pools/${poolId.toLowerCase()}/staked`),
 
-    /** Triptych trades, newest first, narrowed by any of account, deployment ("uniswap-v3") and pair; `limit` default 50, at most 200 */
-    trades: (filter: { account?: string; deployment?: string; pairKey?: string; limit?: number } = {}) =>
+    /**
+     * Triptych trades, newest first, narrowed by any of account, deployment ("uniswap-v3"), pair and `since` (unix
+     * seconds); `limit` default 50, at most 1000. `before` (a `tradeCursor`) starts after that trade: the next page
+     */
+    trades: (filter: TradesFilter = {}) =>
       get<Trade[]>("/trades", {
         ...filter,
         account: filter.account && address(filter.account),
         pairKey: filter.pairKey?.toLowerCase(),
       }),
+
+    /**
+     * Every trade since `since` (unix seconds), newest first, read a page at a time: a window's activity or
+     * leaderboard. Stops after `maxPages` pages of 1000 (default 20), so an absurd window can't run forever
+     */
+    tradesSince: async (
+      since: number,
+      filter: Omit<TradesFilter, "since" | "before" | "limit"> = {},
+      maxPages = 20,
+    ) => {
+      const all: Trade[] = [];
+      let before: string | undefined;
+      for (let page = 0; page < maxPages; page++) {
+        const rows = await get<Trade[]>("/trades", {
+          ...filter,
+          account: filter.account && address(filter.account),
+          pairKey: filter.pairKey?.toLowerCase(),
+          since,
+          before,
+          limit: 1000,
+        });
+        all.push(...rows);
+        const last = rows.at(-1);
+        const next = last && tradeCursor(last);
+        if (rows.length < 1000 || !next) break;
+        before = next;
+      }
+      return all;
+    },
+
+    /** Every open position across the protocol (a holder's part each), with range, liquidity and debts */
+    openPositions: () => get<OpenPositionRow[]>("/positions/open"),
 
     /** The cash flows of every position an account ever had, closed ones included */
     flows: (account: string) => get<PositionFlow[]>("/flows", { account: address(account) }),

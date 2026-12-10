@@ -11,6 +11,7 @@ export * from "./prices";
 export * from "./range-apr";
 export * from "./rates";
 export * from "./rewards";
+export * from "./stats";
 export * from "./swap";
 export * from "./swap-fees";
 export * from "./yields";

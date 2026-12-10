@@ -20,6 +20,9 @@ use triptych_sdk_metrics::prices;
 use triptych_sdk_metrics::range_apr;
 use triptych_sdk_metrics::rates::{self, DebtRate, MarketAprs};
 use triptych_sdk_metrics::rewards::{self, FablesStream, StakedDepth, StakedRange};
+use triptych_sdk_metrics::stats::{
+    self, ActivityTotals, Leader, LeaderboardOrder, MarketOpen, MarketPricing, OpenPosition, StatsTrade,
+};
 use triptych_sdk_metrics::swap;
 use triptych_sdk_metrics::swap_fees::{self, ProtocolFee};
 use triptych_sdk_metrics::yields::{
@@ -1030,4 +1033,90 @@ pub struct NetValueRequest {
 pub fn account_net_value(request: &Ts<NetValueRequest>) -> Result<Ts<NetValue>, JsError> {
     let r = input(request)?;
     output(&portfolio::net_value(&r.positions, &r.lending_usd_wad).map_err(js_error)?)
+}
+
+/// Trades over a window.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct TradesSinceRequest {
+    /// The trades, any order.
+    pub trades: Vec<StatsTrade>,
+    /// The window's start (unix seconds): older trades are left out.
+    pub since: u64,
+}
+
+/// The window's trades added up: count, volume, fees earned, liquidations and accounts.
+///
+/// # Errors
+///
+/// Throws for a malformed input.
+#[wasm_bindgen(js_name = activityTotals)]
+pub fn activity_totals(request: &Ts<TradesSinceRequest>) -> Result<Ts<ActivityTotals>, JsError> {
+    let request = input(request)?;
+    output(&stats::activity_totals(&request.trades, request.since))
+}
+
+/// Trades over a window, ranked by `order`.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct LeaderboardRequest {
+    /// The trades, any order.
+    pub trades: Vec<StatsTrade>,
+    /// The window's start (unix seconds).
+    pub since: u64,
+    /// What to rank by.
+    #[serde(default)]
+    pub order: LeaderboardOrder,
+}
+
+/// The leaderboard.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct Leaderboard {
+    /// Every account that traded in the window, best first.
+    pub leaders: Vec<Leader>,
+}
+
+/// Every account that traded in the window, best first by fees earned or realized profit.
+///
+/// # Errors
+///
+/// Throws for a malformed input.
+#[wasm_bindgen(js_name = leaderboard)]
+pub fn leaderboard(request: &Ts<LeaderboardRequest>) -> Result<Ts<Leaderboard>, JsError> {
+    let request = input(request)?;
+    output(&Leaderboard {
+        leaders: stats::leaderboard(&request.trades, request.since, request.order),
+    })
+}
+
+/// Open positions and the markets that value them.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenByMarketRequest {
+    /// Every open position.
+    pub positions: Vec<OpenPosition>,
+    /// The markets to add them up for, in the order wanted back.
+    pub markets: Vec<MarketPricing>,
+}
+
+/// What is open in each market.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenByMarket {
+    /// One entry per market asked for, in its order.
+    pub markets: Vec<MarketOpen>,
+}
+
+/// Each market's open positions valued at its pool price and added up per direction (balanced, long, short, none).
+///
+/// # Errors
+///
+/// Throws for a malformed input, a zero price or an absurd value.
+#[wasm_bindgen(js_name = openByMarket)]
+pub fn open_by_market(request: &Ts<OpenByMarketRequest>) -> Result<Ts<OpenByMarket>, JsError> {
+    let request = input(request)?;
+    output(&OpenByMarket {
+        markets: stats::open_by_market(&request.positions, &request.markets).map_err(js_error)?,
+    })
 }

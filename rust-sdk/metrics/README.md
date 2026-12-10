@@ -11,6 +11,7 @@ and [`triptych-sdk-flows`](../flows).
 | `range_apr` | A range's APR from the pool's fee growth: the full-range APR (fees, and rewards to staked liquidity), a range's concentration, what a holder keeps |
 | `rewards`, `swap_fees` | Staking rewards (Fables' budget), a live swap's LP fees |
 | `portfolio`, `lending` | An account's positions added up and its net value, time in range; markets and a lender's supplies added up |
+| `stats` | The protocol across accounts: a window's volume and fees earned, a leaderboard, open positions per market and direction |
 | `payoff` | Payoff curves with carry, impermanent loss and return on margin, exposure and the neutral borrow split |
 | `liquidity` | Liquidity bars, depth and an order book's levels |
 | `swap` | A swap's price impact, a pool's spread, the amount to sell for an amount wanted |

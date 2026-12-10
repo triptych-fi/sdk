@@ -71,6 +71,23 @@ export function accrueDebt(request) {
 }
 
 /**
+ * The window's trades added up: count, volume, fees earned, liquidations and accounts.
+ *
+ * # Errors
+ *
+ * Throws for a malformed input.
+ * @param {TradesSinceRequest} request
+ * @returns {ActivityTotals}
+ */
+export function activityTotals(request) {
+    const ret = wasm.activityTotals(request);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * The borrow rate integrated over a period and the rate at target it ends at (`Market.adaptiveRate`), e.g.
  * to chart where a market's rate heads if its utilization holds. The debt grows `e^integral` times.
  *
@@ -1206,6 +1223,23 @@ export function largestDebt(request) {
 }
 
 /**
+ * Every account that traded in the window, best first by fees earned or realized profit.
+ *
+ * # Errors
+ *
+ * Throws for a malformed input.
+ * @param {LeaderboardRequest} request
+ * @returns {Leaderboard}
+ */
+export function leaderboard(request) {
+    const ret = wasm.leaderboard(request);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * The swap tilted so what does not fit is left in the borrowed token.
  *
  * # Errors
@@ -1945,6 +1979,23 @@ export function nextMarketOpen(timestamp) {
  */
 export function openAmounts(sizing) {
     const ret = wasm.openAmounts(sizing);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Each market's open positions valued at its pool price and added up per direction (balanced, long, short, none).
+ *
+ * # Errors
+ *
+ * Throws for a malformed input, a zero price or an absurd value.
+ * @param {OpenByMarketRequest} request
+ * @returns {OpenByMarket}
+ */
+export function openByMarket(request) {
+    const ret = wasm.openByMarket(request);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }

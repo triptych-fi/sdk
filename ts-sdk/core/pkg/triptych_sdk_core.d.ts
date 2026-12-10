@@ -2213,6 +2213,20 @@ export interface LeverageChange {
 }
 
 /**
+ * How one market's positions are valued.
+ */
+export interface MarketPricing {
+    /**
+     * The key its positions give as their `market`.
+     */
+    market: string;
+    /**
+     * Its pool price and the quote token's USD price.
+     */
+    pricing: PoolPricing;
+}
+
+/**
  * Inputs of [`adaptive_rate`].
  */
 export interface AdaptiveRateRequest {
@@ -2560,6 +2574,44 @@ export interface MarketTotals {
 }
 
 /**
+ * One account's line on the leaderboard.
+ */
+export interface Leader {
+    /**
+     * Its place, from 1.
+     */
+    rank: number;
+    /**
+     * The account, lowercase.
+     */
+    account: string;
+    /**
+     * Fees its trades collected or compounded.
+     */
+    feesEarnedUsd: number;
+    /**
+     * Realized profit of the positions it ended.
+     */
+    pnlUsd: number;
+    /**
+     * Positions it ended (closed, or liquidated to the end).
+     */
+    closed: number;
+    /**
+     * Of those, the ones that ended in profit.
+     */
+    closedInProfit: number;
+    /**
+     * `closed_in_profit` over `closed` (0.5 = half); `None` before it ended any.
+     */
+    profitShare: number | undefined;
+    /**
+     * Every trade it made.
+     */
+    trades: number;
+}
+
+/**
  * One borrow of a new position.
  */
 export interface OpenBorrow {
@@ -2685,6 +2737,36 @@ export interface LendingMarket {
 export type Side = "token0" | "token1";
 
 /**
+ * One open position (or one holder's part of it), as the indexer's `/positions/open` serves it.
+ */
+export interface OpenPosition {
+    /**
+     * The market it is in: any key the caller also gives its [`MarketPricing`] (a pool's key).
+     */
+    market: string;
+    /**
+     * One end of the range, a Q64.96 sqrt price.
+     */
+    sqrtPaX96: U160;
+    /**
+     * The other end.
+     */
+    sqrtPbX96: U160;
+    /**
+     * Its liquidity.
+     */
+    liquidity: string;
+    /**
+     * Whether it owes any token0.
+     */
+    owes0: boolean;
+    /**
+     * Whether it owes any token1.
+     */
+    owes1: boolean;
+}
+
+/**
  * One position's part in an account's value (USD, 1e18).
  */
 export interface NetPosition {
@@ -2777,6 +2859,36 @@ export interface PoolPriceRequest {
 }
 
 /**
+ * One trade, as the indexer's `/trades` serves it (USD as of its block).
+ */
+export interface StatsTrade {
+    /**
+     * The account that made it, lowercase.
+     */
+    account: string;
+    /**
+     * What it did.
+     */
+    kind: TradeKind;
+    /**
+     * How much of the position it moved (all of it on an open or a close).
+     */
+    sizeUsd: number;
+    /**
+     * Fees it collected or compounded, the ones a close takes included.
+     */
+    feesEarnedUsd?: number;
+    /**
+     * Realized profit, on the trade that ended the position.
+     */
+    pnlUsd?: number | undefined;
+    /**
+     * Unix seconds.
+     */
+    timestamp: number;
+}
+
+/**
  * One value for each of the pair's tokens.
  */
 export interface PerToken<T> {
@@ -2788,6 +2900,20 @@ export interface PerToken<T> {
      * Token1's.
      */
     token1: T;
+}
+
+/**
+ * Open positions and the markets that value them.
+ */
+export interface OpenByMarketRequest {
+    /**
+     * Every open position.
+     */
+    positions: OpenPosition[];
+    /**
+     * The markets to add them up for, in the order wanted back.
+     */
+    markets: MarketPricing[];
 }
 
 /**
@@ -3109,6 +3235,16 @@ export interface InterestPaid {
 }
 
 /**
+ * The leaderboard.
+ */
+export interface Leaderboard {
+    /**
+     * Every account that traded in the window, best first.
+     */
+    leaders: Leader[];
+}
+
+/**
  * The margin in each token and the pair's prices.
  */
 export interface MarginRequest {
@@ -3234,6 +3370,20 @@ export interface PoolValuedRequest {
 export type ProtocolFee = { divisor: number } | { pips: number };
 
 /**
+ * The positions of one direction in a market.
+ */
+export interface DirectionTotal {
+    /**
+     * How many.
+     */
+    positions: number;
+    /**
+     * Their size, valued at the pool price (USD, 1e18).
+     */
+    sizeUsdWad: U256;
+}
+
+/**
  * The swap that turns two token amounts into exactly a range's ratio.
  */
 export interface SwapQuote {
@@ -3287,6 +3437,38 @@ export interface TokenAmounts {
      * Token1.
      */
     amount1: U256;
+}
+
+/**
+ * Trades over a window, ranked by `order`.
+ */
+export interface LeaderboardRequest {
+    /**
+     * The trades, any order.
+     */
+    trades: StatsTrade[];
+    /**
+     * The window's start (unix seconds).
+     */
+    since: number;
+    /**
+     * What to rank by.
+     */
+    order?: LeaderboardOrder;
+}
+
+/**
+ * Trades over a window.
+ */
+export interface TradesSinceRequest {
+    /**
+     * The trades, any order.
+     */
+    trades: StatsTrade[];
+    /**
+     * The window's start (unix seconds): older trades are left out.
+     */
+    since: number;
 }
 
 /**
@@ -3387,6 +3569,11 @@ export interface SwapIntoDebtsRequest {
      */
     swapFeeWad: U256;
 }
+
+/**
+ * What a leaderboard ranks by.
+ */
+export type LeaderboardOrder = "feesEarned" | "pnl";
 
 /**
  * What a lender has supplied, added up (USD, 1e18).
@@ -3607,6 +3794,11 @@ export interface Repay {
 }
 
 /**
+ * What a trade did to a position, as the indexer names it.
+ */
+export type TradeKind = "open" | "add_margin" | "leverage_up" | "compound" | "borrow" | "remove_margin" | "leverage_down" | "repay" | "close" | "liquidation" | "collect" | "claim" | "other";
+
+/**
  * What an account holds in the protocol (USD, 1e18).
  */
 export interface NetValue {
@@ -3771,6 +3963,72 @@ export interface MarkReceive {
 }
 
 /**
+ * What happened over a window.
+ */
+export interface ActivityTotals {
+    /**
+     * Trades that changed a position's size ([`TradeKind::is_volume`]).
+     */
+    trades: number;
+    /**
+     * Their sizes added up.
+     */
+    volumeUsd: number;
+    /**
+     * Fees the window's trades collected or compounded.
+     */
+    feesEarnedUsd: number;
+    /**
+     * Liquidations among the trades.
+     */
+    liquidations: number;
+    /**
+     * Accounts that made any trade.
+     */
+    accounts: number;
+}
+
+/**
+ * What is open in each market.
+ */
+export interface OpenByMarket {
+    /**
+     * One entry per market asked for, in its order.
+     */
+    markets: MarketOpen[];
+}
+
+/**
+ * What is open in one market.
+ */
+export interface MarketOpen {
+    /**
+     * The market's key.
+     */
+    market: string;
+    /**
+     * Positions owing both tokens.
+     */
+    balanced: DirectionTotal;
+    /**
+     * Positions owing token1.
+     */
+    long: DirectionTotal;
+    /**
+     * Positions owing token0.
+     */
+    short: DirectionTotal;
+    /**
+     * Positions owing nothing.
+     */
+    unleveraged: DirectionTotal;
+    /**
+     * All of them.
+     */
+    total: DirectionTotal;
+}
+
+/**
  * What liquidity holds at each end of the slippage band.
  */
 export interface BandEnds {
@@ -3839,6 +4097,11 @@ export interface LiquidationPrices {
  */
 export type TickDirection = "down" | "up";
 
+/**
+ * Which way a position leans on token0, from the tokens it owes.
+ */
+export type Direction = "balanced" | "long" | "short" | "unleveraged";
+
 
 /**
  * Which tokens a range takes at the pool's tick: only token0 above the price, only token1 below it, both in range.
@@ -3876,6 +4139,15 @@ export function accrue(request: AccrueRequest): AccrueResult;
  * Throws where the rate math overflows (never for a real market).
  */
 export function accrueDebt(request: AccrueDebtRequest): AccruedDebt;
+
+/**
+ * The window's trades added up: count, volume, fees earned, liquidations and accounts.
+ *
+ * # Errors
+ *
+ * Throws for a malformed input.
+ */
+export function activityTotals(request: TradesSinceRequest): ActivityTotals;
 
 /**
  * The borrow rate integrated over a period and the rate at target it ends at (`Market.adaptiveRate`), e.g.
@@ -4350,6 +4622,15 @@ export function isMarketOpen(timestamp: number): boolean;
 export function largestDebt(request: LargestDebtRequest): number;
 
 /**
+ * Every account that traded in the window, best first by fees earned or realized profit.
+ *
+ * # Errors
+ *
+ * Throws for a malformed input.
+ */
+export function leaderboard(request: LeaderboardRequest): Leaderboard;
+
+/**
  * The swap tilted so what does not fit is left in the borrowed token.
  *
  * # Errors
@@ -4665,6 +4946,15 @@ export function nextMarketOpen(timestamp: number): number;
  * Throws for a zero price or an invalid range.
  */
 export function openAmounts(sizing: OpenSizing): OpenAmounts;
+
+/**
+ * Each market's open positions valued at its pool price and added up per direction (balanced, long, short, none).
+ *
+ * # Errors
+ *
+ * Throws for a malformed input, a zero price or an absurd value.
+ */
+export function openByMarket(request: OpenByMarketRequest): OpenByMarket;
 
 /**
  * A new position's projected earnings; undefined without margin.
@@ -5266,6 +5556,7 @@ export interface InitOutput {
     readonly accountNetValue: (a: any) => [number, number, number];
     readonly accrue: (a: any) => [number, number, number];
     readonly accrueDebt: (a: any) => [number, number, number];
+    readonly activityTotals: (a: any) => [number, number, number];
     readonly adaptiveRate: (a: any) => [number, number, number];
     readonly addMarginState: (a: any) => [number, number, number];
     readonly afterCut: (a: number, b: number, c: number, d: number) => [number, number, number, number];
@@ -5319,6 +5610,7 @@ export interface InitOutput {
     readonly isFullRange: (a: number, b: number, c: number) => [number, number, number];
     readonly isMarketOpen: (a: number) => [number, number, number];
     readonly largestDebt: (a: any) => [number, number, number];
+    readonly leaderboard: (a: any) => [number, number, number];
     readonly leanTowardDebt: (a: any) => [number, number, number];
     readonly lenderEarned: (a: any) => [number, number, number, number];
     readonly lenderTotals: (a: any) => [number, number, number];
@@ -5355,6 +5647,7 @@ export interface InitOutput {
     readonly neutralShare: (a: number, b: number) => [number, number];
     readonly nextMarketOpen: (a: number) => [number, number, number];
     readonly openAmounts: (a: any) => [number, number, number];
+    readonly openByMarket: (a: any) => [number, number, number];
     readonly openEarnings: (a: any) => [number, number, number];
     readonly openLiquidationPrices: (a: any) => [number, number, number];
     readonly openMaxLeverage: (a: any) => [number, number, number, number];

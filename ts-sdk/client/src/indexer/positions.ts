@@ -46,6 +46,8 @@ export interface Trade {
   /** Realized PnL when the trade ended the position */
   pnlUsd: number | null;
   pnlPct: number | null;
+  /** Fees the trade collected or compounded (a close's included), USD as of its block; absent from an older indexer */
+  feesEarnedUsd?: number;
   /** A liquidation: USD of collateral it took (debt repaid plus the penalty) */
   seizedUsd?: number | null;
   /** A liquidation: USD of the owner's margin it cost (the penalty); not in pnlUsd, which the ending close counts */
@@ -54,8 +56,38 @@ export interface Trade {
   rewards?: string;
   rewardsUsd?: number | null;
   txHash: string;
+  /** The trade's block; absent from an older indexer */
+  blockNumber?: number;
   /** Unix seconds */
   timestamp: number;
+}
+
+/** Where the next page of `indexer.trades` starts: after this trade. Null from an older indexer (no `blockNumber`) */
+export const tradeCursor = (trade: Trade): string | null =>
+  trade.blockNumber === undefined ? null : `${trade.blockNumber}:${trade.id}`;
+
+/**
+ * An open position, or one holder's part of it (a position split between holders is an entry each): its range,
+ * liquidity and debts as of the last indexed change. Value it at the pool's price now (`openByMarket`)
+ */
+export interface OpenPositionRow {
+  deployment: string;
+  /** Decimal string */
+  positionId: string;
+  /** The pool it sits in and its hook: see `Trade.pool` and `Trade.hooks` */
+  pool: string | null;
+  hooks: string | null;
+  /** The holder, lowercase */
+  account: Address;
+  pairKey: string | null;
+  token0: Address | null;
+  token1: Address | null;
+  /** Decimal strings */
+  sqrtPaX96: string;
+  sqrtPbX96: string;
+  liquidity: string;
+  /** What it owes (`assets`: a decimal string) */
+  debts: { asset: Address; assets: string }[];
 }
 
 /**

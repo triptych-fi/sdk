@@ -14,6 +14,7 @@ pub mod position;
 pub mod range_apr;
 pub mod rates;
 pub mod rewards;
+pub mod stats;
 pub mod swap;
 pub mod swap_fees;
 pub mod yields;
