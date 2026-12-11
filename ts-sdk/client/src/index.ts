@@ -289,6 +289,7 @@ export {
   type LenderFlow,
   type LiquidatedPosition,
   type LiquidityCurve,
+  type LpPeriod,
   type LpSort,
   type LpVsHoldHistory,
   type MarketPoint,

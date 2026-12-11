@@ -219,6 +219,7 @@ export function createIndexerClient(config: IndexerConfig) {
      */
     lps: (filter: GlobalLpsFilter = {}) =>
       get<GlobalLpsPage>("/lps", {
+        period: filter.period && filter.period !== "all" ? filter.period : undefined,
         sort: filter.sort,
         dir: filter.direction,
         limit: filter.limit,
@@ -240,6 +241,7 @@ export function createIndexerClient(config: IndexerConfig) {
      */
     lpPositions: (filter: GlobalPositionsFilter = {}) =>
       get<GlobalPositionsPage>("/lps/positions", {
+        period: filter.period && filter.period !== "all" ? filter.period : undefined,
         sort: filter.sort,
         dir: filter.direction,
         limit: filter.limit,

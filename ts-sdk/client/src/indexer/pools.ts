@@ -270,7 +270,12 @@ export type RangeFilter = "in" | "out";
 export type RangeStrategy = "tight" | "active" | "wide" | "full";
 
 /** Query options for `indexer.lps()` */
+/** A period `lps` and `lpPositions` can show fees, PnL and vs holding over; "all" (the default) is since each opened */
+export type LpPeriod = "24h" | "7d" | "30d" | "all";
+
 export interface GlobalLpsFilter {
+  /** Fees, PnL and vs holding over this period, and the order by them */
+  period?: LpPeriod;
   sort?: GlobalLpSort;
   direction?: "asc" | "desc";
   limit?: number;
@@ -342,6 +347,8 @@ export interface GlobalPositionsPage {
 
 /** Query options for `indexer.lpPositions()` */
 export interface GlobalPositionsFilter {
+  /** Fees, PnL, vs holding and Fee APR over this period, and the order by them */
+  period?: LpPeriod;
   sort?: GlobalPositionSort;
   direction?: "asc" | "desc";
   limit?: number;
