@@ -15,6 +15,7 @@ import type {
   GlobalPositionsPage,
   LiquidityCurve,
   LpSort,
+  LpVsHoldHistory,
   PoolDay,
   PoolFeeGrowthPoint,
   PoolFeeGrowthWindows,
@@ -254,6 +255,10 @@ export function createIndexerClient(config: IndexerConfig) {
         pools: filter.pools?.length ? filter.pools.map(poolKey).join(",") : undefined,
         q: filter.q?.trim() || undefined,
       }),
+
+    /** vs holding over time: one open position's (by its id), or the sum of a wallet's open positions */
+    lpHistory: (of: { position: string } | { owner: Address }) =>
+      get<LpVsHoldHistory>("/lps/history", "position" in of ? { position: of.position } : { owner: address(of.owner) }),
 
     /**
      * The liquidity staked in each range of every Fables pool, by pool id (lowercase), from the hooks' stake events:

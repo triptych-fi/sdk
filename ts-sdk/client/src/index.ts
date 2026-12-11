@@ -290,6 +290,7 @@ export {
   type LiquidatedPosition,
   type LiquidityCurve,
   type LpSort,
+  type LpVsHoldHistory,
   type MarketPoint,
   type MarketValuePoint,
   type OpenPositionRow,
