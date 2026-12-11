@@ -2914,6 +2914,25 @@ export const triptychMarketManagerAbi = [
   },
   {
     "type": "function",
+    "name": "borrowIndex",
+    "inputs": [
+      {
+        "name": "asset",
+        "type": "address",
+        "internalType": "Currency"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "collectRepayment",
     "inputs": [
       {

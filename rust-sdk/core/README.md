@@ -19,7 +19,7 @@ disagree on a number:
 | `health` | `HealthMath`, `HealthLogic.position` | Four-corner health check, collateral value, oracle sqrt price, a position's liquidation penalty |
 | `lens` | `TriptychLens` + `TriptychPreviews` searches | Liquidation prices, max borrow, max leverage, swap into a range, open preview |
 | `liquidation` | `LiquidationLogic` | Repay cap, seized units |
-| `market` | `Market`, `BorrowLogic` (market part) | Shares, accrual, rates, borrow and repay amounts |
+| `market` | `Market`, `BorrowLogic` (market part) | Shares, accrual, rates, borrow, repay and liquidation repay amounts |
 | `irm` | `Market` adaptive curve (`adaptiveRate`, `rateAtTargetArea`, `expMinusOne`, `curve`), Solady `expWad`, `lnWad` | Borrow rate per second, its exact integral over a period, the rate at target over time |
 | `fees` | `FeeLogic` | Pending LP fees per holder |
 | `position_id` | `PositionId` | A position id from its adapter's index and count, and back |

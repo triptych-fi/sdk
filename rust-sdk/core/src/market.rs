@@ -385,6 +385,35 @@ impl Market {
         })
     }
 
+    /// What a liquidation repaying up to `assets` removes from a position holding `principal`
+    /// (`BorrowLogic.liquidationRepayAmounts`): the whole debt if `assets` covers it, otherwise the principal `assets`
+    /// covers, rounded up, charged what that principal owes, rounded up. The liquidator bears the rounding, so a
+    /// liquidation always clears debt.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NoDebt`] without debt and [`Error::ZeroAmount`] for a payment of 0.
+    pub fn liquidation_repay_amounts(&self, principal: U256, assets: U256) -> Result<Repay> {
+        if principal.is_zero() {
+            return Err(Error::NoDebt);
+        }
+        let debt = self.debt_of(principal)?;
+        if assets >= debt {
+            return Ok(Repay {
+                assets: debt,
+                principal,
+            });
+        }
+        if assets.is_zero() {
+            return Err(Error::ZeroAmount);
+        }
+        let cleared = to_principal(assets, U256::from(self.borrow_index), Rounding::Up)?;
+        Ok(Repay {
+            assets: self.debt_of(cleared)?,
+            principal: cleared,
+        })
+    }
+
     /// Takes `principal` off the market (`BorrowLogic.reduceDebt`, market part): a repayment's cleared principal or
     /// a written-off debt's.
     ///

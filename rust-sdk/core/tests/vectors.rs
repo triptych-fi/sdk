@@ -512,6 +512,20 @@ fn repay() {
     });
 }
 
+#[test]
+fn liquidation_repay() {
+    check("liquidation_repay", |a, exp| {
+        let m = Market {
+            borrow_index: a.u128(),
+            ..Market::default()
+        };
+        let (principal, assets) = (a.u256(), a.u256());
+        fmt_res(m.liquidation_repay_amounts(principal, assets), exp, |r| {
+            format!("{} {}", r.assets, r.principal)
+        })
+    });
+}
+
 /// `BorrowLogic.repay` on the market and the position: the cleared principal comes off, lenders get what was paid
 /// over what the market is owed less.
 #[test]
