@@ -328,10 +328,15 @@ export interface GlobalPositionRow {
  * vs holding over time, in USD: what open ranges are worth plus the fees they earned, less what the tokens put in
  * would be worth held. One position's, or the sum of a wallet's; evenly spaced, the last point now
  */
+/** Open positions' history at evenly spaced times, each the sum over the positions (USD) */
 export interface LpVsHoldHistory {
   /** Unix seconds */
   times: number[];
   vsHoldUsd: number[];
+  /** Dollars made, fees counted when earned, as `pnlUsd` on a position */
+  pnlUsd: number[];
+  /** Fees and rewards earned so far */
+  feesUsd: number[];
 }
 
 /** One page of the global LP positions list */
