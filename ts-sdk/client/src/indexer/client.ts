@@ -258,9 +258,15 @@ export function createIndexerClient(config: IndexerConfig) {
         q: filter.q?.trim() || undefined,
       }),
 
-    /** vs holding over time: one open position's (by its id), or the sum of a wallet's open positions */
-    lpHistory: (of: { position: string } | { owner: Address }) =>
-      get<LpVsHoldHistory>("/lps/history", "position" in of ? { position: of.position } : { owner: address(of.owner) }),
+    /**
+     * vs holding over time: one open position's (by its id), or the sum of a wallet's open positions. From `from`
+     * (seconds) when given, else from the first opening
+     */
+    lpHistory: (of: { position: string } | { owner: Address }, from?: number) =>
+      get<LpVsHoldHistory>("/lps/history", {
+        ...("position" in of ? { position: of.position } : { owner: address(of.owner) }),
+        from,
+      }),
 
     /**
      * The liquidity staked in each range of every Fables pool, by pool id (lowercase), from the hooks' stake events:
