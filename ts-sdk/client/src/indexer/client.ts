@@ -8,6 +8,7 @@ import type {
   FablesPoolNow,
   FablesStakedRange,
   FeeGrowthInterval,
+  GlobalLpSummary,
   GlobalLpsFilter,
   GlobalLpsPage,
   GlobalPositionsFilter,
@@ -208,9 +209,12 @@ export function createIndexerClient(config: IndexerConfig) {
         open: options.openOnly ? 1 : undefined,
       }),
 
+    /** Pre-computed LP market pulse, range strategy cohorts, and capital tier rollups */
+    lpSummary: () => get<GlobalLpSummary>("/lps/summary"),
+
     /**
      * Paginated global LP leaderboard across every supported pool, pre-indexed on the server.
-     * `limit` default 50 (max 200), `offset` default 0; filterable by `dex`, `pools`, `inRange` and wallet substring `q`
+     * `limit` default 50 (max 200), `offset` default 0; filterable by `dex`, `pools`, `range`, `minValue`, `maxValue`, `beatingHold`, `owners` and `q`
      */
     lps: (filter: GlobalLpsFilter = {}) =>
       get<GlobalLpsPage>("/lps", {
@@ -218,7 +222,12 @@ export function createIndexerClient(config: IndexerConfig) {
         dir: filter.direction,
         limit: filter.limit,
         offset: filter.offset,
-        inRange: filter.inRange ? 1 : undefined,
+        range: filter.range,
+        inRange: !filter.range && filter.inRange ? 1 : undefined,
+        minValue: filter.minValue && filter.minValue > 0 ? filter.minValue : undefined,
+        maxValue: filter.maxValue && filter.maxValue > 0 ? filter.maxValue : undefined,
+        beatingHold: filter.beatingHold ? 1 : undefined,
+        owners: filter.owners?.length ? filter.owners.map(address).join(",") : undefined,
         dex: typeof filter.dex === "string" ? filter.dex : filter.dex?.length ? filter.dex.join(",") : undefined,
         pools: filter.pools?.length ? filter.pools.map(poolKey).join(",") : undefined,
         q: filter.q?.trim() || undefined,
@@ -226,7 +235,7 @@ export function createIndexerClient(config: IndexerConfig) {
 
     /**
      * Paginated global open LP positions (1 row = 1 NFT/position) across every supported pool.
-     * `limit` default 50 (max 200), `offset` default 0; filterable by `dex`, `pools`, `inRange` and wallet/tokenId `q`
+     * `limit` default 50 (max 200), `offset` default 0; filterable by `dex`, `pools`, `range`, `strategy`, `minValue`, `maxValue`, `beatingHold`, `owners` and wallet/tokenId `q`
      */
     lpPositions: (filter: GlobalPositionsFilter = {}) =>
       get<GlobalPositionsPage>("/lps/positions", {
@@ -234,7 +243,13 @@ export function createIndexerClient(config: IndexerConfig) {
         dir: filter.direction,
         limit: filter.limit,
         offset: filter.offset,
-        inRange: filter.inRange ? 1 : undefined,
+        range: filter.range,
+        inRange: !filter.range && filter.inRange ? 1 : undefined,
+        strategy: filter.strategy,
+        minValue: filter.minValue && filter.minValue > 0 ? filter.minValue : undefined,
+        maxValue: filter.maxValue && filter.maxValue > 0 ? filter.maxValue : undefined,
+        beatingHold: filter.beatingHold ? 1 : undefined,
+        owners: filter.owners?.length ? filter.owners.map(address).join(",") : undefined,
         dex: typeof filter.dex === "string" ? filter.dex : filter.dex?.length ? filter.dex.join(",") : undefined,
         pools: filter.pools?.length ? filter.pools.map(poolKey).join(",") : undefined,
         q: filter.q?.trim() || undefined,

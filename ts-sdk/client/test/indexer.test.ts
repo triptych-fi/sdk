@@ -69,22 +69,47 @@ test("lps passes global sort, pagination, inRange, dex, pool keys and search que
   ]);
 });
 
-test("lpPositions passes position sort, pagination, inRange, dex, pools and q", async () => {
+test("lpPositions passes position sort, pagination, range, strategy, minValue, maxValue, beatingHold, owners, dex, pools and q", async () => {
   const { indexer, asked } = fake({
     "/lps/positions": { rows: [], total: 0, poolCount: 0, updatedAt: 1700000000 },
+    "/lps/summary": {
+      updatedAt: 1700000000,
+      poolCount: 0,
+      walletCount: 0,
+      positionCount: 0,
+      totalValueUsd: 0,
+      inRangeUsd: 0,
+      outOfRangeUsd: 0,
+      inRangePositions: 0,
+      outOfRangePositions: 0,
+      totalFeesUsd: 0,
+      whalesCount: 0,
+      whalePositionsCount: 0,
+      beatingHoldWallets: 0,
+      beatingHoldPositions: 0,
+      strategies: [],
+      tiers: [],
+    },
   });
   await indexer.lpPositions({
     sort: "apr",
     direction: "desc",
     limit: 50,
     offset: 0,
-    inRange: true,
+    range: "out",
+    strategy: "tight",
+    minValue: 1_000,
+    maxValue: 100_000,
+    beatingHold: true,
+    owners: [ACCOUNT],
     dex: "fables",
     pools: [COLLATERAL],
     q: "1234",
   });
+  await indexer.lpSummary();
   assert.deepEqual(asked, [
-    `/lps/positions?sort=apr&dir=desc&limit=50&offset=0&inRange=1&dex=fables&pools=${COLLATERAL.toLowerCase()}&q=1234`,
+    `/lps/positions?sort=apr&dir=desc&limit=50&offset=0&range=out&strategy=tight&minValue=1000&maxValue=100000&beatingHold=1&owners=${ACCOUNT.toLowerCase()}&dex=fables&pools=${COLLATERAL.toLowerCase()}&q=1234`,
+    "/lps/summary",
   ]);
 });
 

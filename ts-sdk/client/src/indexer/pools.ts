@@ -232,12 +232,24 @@ export interface GlobalLpPoolRef {
   valueUsd: number;
 }
 
+/** Largest open position held by a wallet (used for price-vs-range history sparklines) */
+export interface GlobalLpLeadPosition {
+  pool: string;
+  tickLower: number;
+  tickUpper: number;
+  openedAt: number;
+  openPrice: number | null;
+  valueUsd: number;
+}
+
 /** A wallet's open LP positions summed across all matching indexed pools */
 export interface GlobalLpRow extends PoolLp {
   /** Collected fees + uncollected fees + rewards USD: what `sort: "fees"` orders by */
   totalFeesUsd: number;
   /** Pools this wallet holds open liquidity in, largest first */
   pools: GlobalLpPoolRef[];
+  /** Largest open position across matching pools; absent on older servers */
+  lead?: GlobalLpLeadPosition;
 }
 
 /** One page of the global LP leaderboard */
@@ -251,6 +263,12 @@ export interface GlobalLpsPage {
   updatedAt: number;
 }
 
+/** Active range state filter for global LPs and positions */
+export type RangeFilter = "in" | "out";
+
+/** Concentration strategy bucket derived from a position's tick span */
+export type RangeStrategy = "tight" | "active" | "wide" | "full";
+
 /** Query options for `indexer.lps()` */
 export interface GlobalLpsFilter {
   sort?: GlobalLpSort;
@@ -258,6 +276,11 @@ export interface GlobalLpsFilter {
   limit?: number;
   offset?: number;
   inRange?: boolean;
+  range?: RangeFilter;
+  minValue?: number;
+  maxValue?: number;
+  beatingHold?: boolean;
+  owners?: readonly string[];
   dex?: string | readonly string[];
   pools?: readonly string[];
   q?: string;
@@ -275,6 +298,10 @@ export interface GlobalPositionRow {
   dex: string;
   tickLower: number;
   tickUpper: number;
+  /** Geometric half-width percentage (±X%), or null for full-range positions */
+  rangeWidthPct?: number | null;
+  /** Concentration strategy bucket derived from tick span */
+  strategy?: RangeStrategy;
   valueUsd: number;
   depositedUsd: number;
   feesUsd: number;
@@ -310,7 +337,49 @@ export interface GlobalPositionsFilter {
   limit?: number;
   offset?: number;
   inRange?: boolean;
+  range?: RangeFilter;
+  strategy?: RangeStrategy;
+  minValue?: number;
+  maxValue?: number;
+  beatingHold?: boolean;
+  owners?: readonly string[];
   dex?: string | readonly string[];
   pools?: readonly string[];
   q?: string;
+}
+
+/** One aggregated LP cohort bucket (by range width strategy or wallet capital tier) */
+export interface CohortBucket {
+  key: string;
+  count: number;
+  wallets: number;
+  valueUsd: number;
+  inRangeUsd: number;
+  outOfRangeUsd: number;
+  inRangeCount: number;
+  feesUsd: number;
+  pnlUsd: number;
+  lpPnlUsd: number;
+  beatingHoldCount: number;
+  avgFeeApr: number;
+}
+
+/** Global LP market pulse and cohort rollups returned by `GET /lps/summary` */
+export interface GlobalLpSummary {
+  updatedAt: number;
+  poolCount: number;
+  walletCount: number;
+  positionCount: number;
+  totalValueUsd: number;
+  inRangeUsd: number;
+  outOfRangeUsd: number;
+  inRangePositions: number;
+  outOfRangePositions: number;
+  totalFeesUsd: number;
+  whalesCount: number;
+  whalePositionsCount: number;
+  beatingHoldWallets: number;
+  beatingHoldPositions: number;
+  strategies: CohortBucket[];
+  tiers: CohortBucket[];
 }
