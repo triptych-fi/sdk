@@ -257,6 +257,59 @@ export interface GlobalLpsFilter {
   direction?: "asc" | "desc";
   limit?: number;
   offset?: number;
+  inRange?: boolean;
+  dex?: string | readonly string[];
+  pools?: readonly string[];
+  q?: string;
+}
+
+/** What global `lpPositions` orders by */
+export type GlobalPositionSort = "value" | "apr" | "fees" | "pnl" | "lppnl";
+
+/** A single open LP position (NFT or direct range) across all indexed pools */
+export interface GlobalPositionRow {
+  id: string;
+  tokenId: string;
+  owner: Address;
+  pool: string;
+  dex: string;
+  tickLower: number;
+  tickUpper: number;
+  valueUsd: number;
+  depositedUsd: number;
+  feesUsd: number;
+  uncollectedFeesUsd: number;
+  /** Collected fees + uncollected fees + rewards USD: what `sort: "fees"` orders by */
+  totalFeesUsd: number;
+  rewardsUsd: number | null;
+  pnlUsd: number;
+  pnlPct: number;
+  lpPnlUsd: number;
+  /** Realized fee APR percentage from `@triptych/sdk-core` `lpMetrics` */
+  feeApr: number;
+  inRange: boolean;
+  staked: boolean;
+  openedAt: number;
+}
+
+/** One page of the global LP positions list */
+export interface GlobalPositionsPage {
+  rows: GlobalPositionRow[];
+  /** Total matching open LP positions across all pages */
+  total: number;
+  /** Indexed pools included in this snapshot/filter */
+  poolCount: number;
+  /** Unix seconds when the server's snapshot was computed */
+  updatedAt: number;
+}
+
+/** Query options for `indexer.lpPositions()` */
+export interface GlobalPositionsFilter {
+  sort?: GlobalPositionSort;
+  direction?: "asc" | "desc";
+  limit?: number;
+  offset?: number;
+  inRange?: boolean;
   dex?: string | readonly string[];
   pools?: readonly string[];
   q?: string;

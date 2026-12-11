@@ -50,7 +50,7 @@ test("requests carry lowercase addresses and only the options given", async () =
   ]);
 });
 
-test("lps passes global sort, pagination, dex, pool keys and search query", async () => {
+test("lps passes global sort, pagination, inRange, dex, pool keys and search query", async () => {
   const { indexer, asked } = fake({
     "/lps": { rows: [], total: 0, poolCount: 0, updatedAt: 1700000000 },
   });
@@ -59,12 +59,32 @@ test("lps passes global sort, pagination, dex, pool keys and search query", asyn
     direction: "desc",
     limit: 50,
     offset: 100,
+    inRange: true,
     dex: ["uniswap-v3", "fables"],
     pools: [COLLATERAL],
     q: " 0xabcd ",
   });
   assert.deepEqual(asked, [
-    `/lps?sort=fees&dir=desc&limit=50&offset=100&dex=uniswap-v3%2Cfables&pools=${COLLATERAL.toLowerCase()}&q=0xabcd`,
+    `/lps?sort=fees&dir=desc&limit=50&offset=100&inRange=1&dex=uniswap-v3%2Cfables&pools=${COLLATERAL.toLowerCase()}&q=0xabcd`,
+  ]);
+});
+
+test("lpPositions passes position sort, pagination, inRange, dex, pools and q", async () => {
+  const { indexer, asked } = fake({
+    "/lps/positions": { rows: [], total: 0, poolCount: 0, updatedAt: 1700000000 },
+  });
+  await indexer.lpPositions({
+    sort: "apr",
+    direction: "desc",
+    limit: 50,
+    offset: 0,
+    inRange: true,
+    dex: "fables",
+    pools: [COLLATERAL],
+    q: "1234",
+  });
+  assert.deepEqual(asked, [
+    `/lps/positions?sort=apr&dir=desc&limit=50&offset=0&inRange=1&dex=fables&pools=${COLLATERAL.toLowerCase()}&q=1234`,
   ]);
 });
 

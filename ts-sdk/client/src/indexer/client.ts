@@ -10,6 +10,8 @@ import type {
   FeeGrowthInterval,
   GlobalLpsFilter,
   GlobalLpsPage,
+  GlobalPositionsFilter,
+  GlobalPositionsPage,
   LiquidityCurve,
   LpSort,
   PoolDay,
@@ -208,7 +210,7 @@ export function createIndexerClient(config: IndexerConfig) {
 
     /**
      * Paginated global LP leaderboard across every supported pool, pre-indexed on the server.
-     * `limit` default 50 (max 200), `offset` default 0; filterable by `dex`, `pools` and wallet substring `q`
+     * `limit` default 50 (max 200), `offset` default 0; filterable by `dex`, `pools`, `inRange` and wallet substring `q`
      */
     lps: (filter: GlobalLpsFilter = {}) =>
       get<GlobalLpsPage>("/lps", {
@@ -216,6 +218,23 @@ export function createIndexerClient(config: IndexerConfig) {
         dir: filter.direction,
         limit: filter.limit,
         offset: filter.offset,
+        inRange: filter.inRange ? 1 : undefined,
+        dex: typeof filter.dex === "string" ? filter.dex : filter.dex?.length ? filter.dex.join(",") : undefined,
+        pools: filter.pools?.length ? filter.pools.map(poolKey).join(",") : undefined,
+        q: filter.q?.trim() || undefined,
+      }),
+
+    /**
+     * Paginated global open LP positions (1 row = 1 NFT/position) across every supported pool.
+     * `limit` default 50 (max 200), `offset` default 0; filterable by `dex`, `pools`, `inRange` and wallet/tokenId `q`
+     */
+    lpPositions: (filter: GlobalPositionsFilter = {}) =>
+      get<GlobalPositionsPage>("/lps/positions", {
+        sort: filter.sort,
+        dir: filter.direction,
+        limit: filter.limit,
+        offset: filter.offset,
+        inRange: filter.inRange ? 1 : undefined,
         dex: typeof filter.dex === "string" ? filter.dex : filter.dex?.length ? filter.dex.join(",") : undefined,
         pools: filter.pools?.length ? filter.pools.map(poolKey).join(",") : undefined,
         q: filter.q?.trim() || undefined,
