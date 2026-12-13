@@ -59,3 +59,17 @@ vectors:
 # Fails if the vectors here differ from the contracts' (and so the Rust port may have drifted)
 vectors-check:
     diff -r contracts/formal/vectors rust-sdk/core/tests/vectors
+
+# Both npm packages go through a dry-run publish, and the three crates are packed and built from the packed files.
+# Commit first: cargo packages only committed files.
+# Everything a release ships, checked without publishing
+publish-check:
+    pnpm -r publish --dry-run --access public --no-git-checks
+    cargo package --workspace --exclude triptych-sdk-wasm
+
+# At the versions in package.json and Cargo.toml: `@triptych/sdk-core`, then `@triptych/sdk`, then the three crates.
+# Run on a clean main after `npm login` and `cargo login`, then tag that commit.
+# Publish to npm and crates.io
+publish: check publish-check
+    pnpm -r publish --access public
+    cargo publish --workspace --exclude triptych-sdk-wasm

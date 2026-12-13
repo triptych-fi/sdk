@@ -8,6 +8,8 @@ edition = "2024"
 rust-version = "1.88"
 license = "MIT"
 authors = ["Triptych"]
+repository = "https://github.com/triptych-fi/sdk"
+homepage = "https://docs.triptych.fi"
 
 [workspace.dependencies]
 triptych-sdk-core = { path = "rust-sdk/core", version = "0.1.0" }

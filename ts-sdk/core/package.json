@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "description": "Triptych's contract math (the Rust core) as WebAssembly: health checks, lens searches, liquidation and market math, bit-exact with the contracts.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/triptych-fi/sdk.git",
+    "directory": "ts-sdk/core"
+  },
+  "homepage": "https://docs.triptych.fi",
+  "bugs": "https://github.com/triptych-fi/sdk/issues",
   "type": "module",
   "main": "./pkg/triptych_sdk_core.js",
   "types": "./pkg/triptych_sdk_core.d.ts",
