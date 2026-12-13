@@ -526,8 +526,8 @@ fn liquidation_repay() {
     });
 }
 
-/// `BorrowLogic.repay` on the market and the position: the cleared principal comes off, lenders get what was paid
-/// over what the market is owed less.
+/// `TriptychMarketManager._bookRepay` on the market and the position: the cleared principal comes off, lenders get
+/// what was paid over what the market is owed less.
 #[test]
 fn repay_book() {
     check("repay_book", |a, exp| {

@@ -232,7 +232,7 @@ impl Market {
         mul_div(self.total_borrow_assets()?, WAD, U256::from(self.total_supply_assets))
     }
 
-    /// Borrow rate per second now, for a market accrued to now (`Market.borrowRate`): the curve at the
+    /// Borrow rate per second now, for a market accrued to now (`Market.rates`): the curve at the
     /// market's utilization around its rate at target.
     ///
     /// # Errors
@@ -386,9 +386,9 @@ impl Market {
     }
 
     /// What a liquidation repaying up to `assets` removes from a position holding `principal`
-    /// (`BorrowLogic.liquidationRepayAmounts`): the whole debt if `assets` covers it, otherwise the principal `assets`
-    /// covers, rounded up, charged what that principal owes, rounded up. The liquidator bears the rounding, so a
-    /// liquidation always clears debt.
+    /// (`BorrowLogic.repayAmounts`, rounding up): the whole debt if `assets` covers it, otherwise the principal
+    /// `assets` covers, rounded up, charged what that principal owes, rounded up. The liquidator bears the rounding,
+    /// so a liquidation always clears debt.
     ///
     /// # Errors
     ///

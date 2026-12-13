@@ -14,7 +14,7 @@ use triptych_sdk_core::uniswap::mul_div;
 pub(crate) const WAD_SQUARED: U256 = uint!(1_000_000_000_000_000_000_000_000_000_000_000_000_U256);
 
 /// Borrows over supply (cash plus borrows), 1e18 = 100%, rounded down; zero for an empty market
-/// (`Market.utilization`).
+/// (`Market.rates`).
 ///
 /// # Errors
 ///
@@ -45,7 +45,7 @@ pub struct MarketAprs {
 }
 
 /// A market's rates at `utilization_wad`: the adaptive curve around its yearly rate at target, and the supply rate
-/// that leaves (`Market.borrowRate`, `supplyRate`).
+/// that leaves (`Market.rates`).
 ///
 /// # Errors
 ///
