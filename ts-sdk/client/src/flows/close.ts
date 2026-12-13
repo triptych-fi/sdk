@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 import type { Address } from "viem";
 import { isAggregatorRoute } from "../aggregators";
 import type { MarketView, PositionView } from "../client";

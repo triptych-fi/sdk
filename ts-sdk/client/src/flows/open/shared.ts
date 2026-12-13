@@ -1,4 +1,4 @@
-import type * as core from "@triptych/sdk-core";
+import type * as core from "@triptych-fi/sdk-core";
 import { TriptychError } from "../../errors";
 import type { PlanContext } from "../../router";
 import { sqrtAt } from "../range";

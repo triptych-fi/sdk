@@ -1,4 +1,4 @@
-# @triptych/sdk-core
+# @triptych-fi/sdk-core
 
 The SDK's Rust crates compiled to WebAssembly with `wasm-pack --target web`, through their bindings crate
 (`rust-sdk/wasm`): the contracts' math, bit-exact (`core`: health checks, liquidation prices, max borrow and
@@ -6,7 +6,7 @@ leverage, the swap into a range, previews), the numbers behind a transaction (`f
 (`metrics`).
 
 ```ts
-import init, { evaluateHealth, maxLeverage } from "@triptych/sdk-core";
+import init, { evaluateHealth, maxLeverage } from "@triptych-fi/sdk-core";
 
 await init(); // once, loads the .wasm
 const leverage = maxLeverage({ collateral, borrow: "pairRatio", params, borrowFeeWad: "0x0" });

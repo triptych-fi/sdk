@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 
 /** What withdrawing a whole deposit can take now */
 export interface WithdrawAll {

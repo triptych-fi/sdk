@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 
 /** How a pair is priced at its pool: the quote token at its market's USD price, the other as the pool implies */
 export interface PoolPricing {

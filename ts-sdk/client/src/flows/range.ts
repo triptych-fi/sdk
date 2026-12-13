@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 
 /** A range by its ends, as sqrt prices (Q96) */
 export interface SqrtRange {

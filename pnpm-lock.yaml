@@ -10,7 +10,7 @@ importers:
 
   ts-sdk/client:
     dependencies:
-      '@triptych/sdk-core':
+      '@triptych-fi/sdk-core':
         specifier: workspace:*
         version: link:../core
     devDependencies:

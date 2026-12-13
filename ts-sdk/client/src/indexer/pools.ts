@@ -317,7 +317,7 @@ export interface GlobalPositionRow {
   pnlUsd: number;
   pnlPct: number;
   lpPnlUsd: number;
-  /** Realized fee APR percentage from `@triptych/sdk-core` `lpMetrics` */
+  /** Realized fee APR percentage from `@triptych-fi/sdk-core` `lpMetrics` */
   feeApr: number;
   inRange: boolean;
   staked: boolean;

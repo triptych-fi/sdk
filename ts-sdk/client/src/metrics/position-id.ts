@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 
 /**
  * The index, in its set, of the adapter position `id` was opened through (`PositionId.adapterIndex`). A set that

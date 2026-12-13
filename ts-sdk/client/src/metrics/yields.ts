@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 
 /** Size over margin (WAD, 1e18 = 1x), rounded down; 0 without margin (equity at or under 0) */
 export const leverageWad = (sizeUsdWad: bigint, equityUsdWad: bigint): bigint =>

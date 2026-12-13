@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 import { type Address, maxUint256 } from "viem";
 import { sameToken } from "../../router";
 import { type EditContext, type EditState, editPosition, fromCoreState, toCoreState } from "./shared";

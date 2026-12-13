@@ -1,13 +1,13 @@
-# @triptych/sdk
+# @triptych-fi/sdk
 
 TypeScript client for Triptych on [viem](https://viem.sh): one call per thing a user does, typed contract ABIs,
 deployment addresses, lens reads, router plans and the approvals the router needs. Previews and searches (health,
-liquidation prices, max leverage) come from `@triptych/sdk-core`, the WebAssembly build of the Rust core.
+liquidation prices, max leverage) come from `@triptych-fi/sdk-core`, the WebAssembly build of the Rust core.
 
 ```ts
 import { createPublicClient, http } from "viem";
 import { robinhood } from "viem/chains";
-import { createTriptychClient } from "@triptych/sdk";
+import { createTriptychClient } from "@triptych-fi/sdk";
 
 const publicClient = createPublicClient({ chain: robinhood, transport: http() });
 const triptych = createTriptychClient({ publicClient, wallet });
@@ -60,7 +60,7 @@ take it back.
 ```ts
 import { createPublicClient, http } from "viem";
 import { robinhood } from "viem/chains";
-import { createTriptychClient } from "@triptych/sdk";
+import { createTriptychClient } from "@triptych-fi/sdk";
 
 const publicClient = createPublicClient({ chain: robinhood, transport: http() });
 // `wallet` is optional: a viem wallet client. With it the client sends, and its address is every intent's `account`
@@ -139,7 +139,7 @@ pinned to its contract on the chain (`AGGREGATOR_CHAINS`): a reply naming anothe
 hacked or spoofed API can't have users approve or pay an attacker.
 
 ```ts
-import { bestQuotes, createAggregators, NATIVE_ETH } from "@triptych/sdk";
+import { bestQuotes, createAggregators, NATIVE_ETH } from "@triptych-fi/sdk";
 
 const aggregators = createAggregators({
   chainId: 4663,
@@ -165,7 +165,7 @@ const tx = await best.build(account, 50, deadline);
 ```
 
 - **Keys stay on a server.** 0x and 1inch need one, OpenOcean refuses browsers: in a browser, mount the matching
-  proxy from `@triptych/sdk/proxy` (`zeroExProxy`, `oneInchProxy`, `openOceanProxy`: web `Request` handlers that check
+  proxy from `@triptych-fi/sdk/proxy` (`zeroExProxy`, `oneInchProxy`, `openOceanProxy`: web `Request` handlers that check
   every parameter and forward only swap calls on one chain, never with a fee) and pass its URL as `{ proxyUrl }`.
 - **Sound quotes.** Give `bestQuotes`/`soundQuote` a `usdValue` (token, amount → USD) and a quote paying out over 1%
   more than it takes in is asked again without its sources (`MAX_GAIN`, `RETRIES`): an aggregator misreading a pool.
@@ -196,7 +196,7 @@ The chain answers what is true now; the indexer answers what happened: which pos
 cannot list them), what it paid in, trades, candles, lending history. It is optional: nothing that signs needs it.
 
 ```ts
-import { createIndexerClient, positionIds } from "@triptych/sdk";
+import { createIndexerClient, positionIds } from "@triptych-fi/sdk";
 
 const indexer = createIndexerClient({ url: "https://indexer.example.com" });
 
@@ -221,7 +221,7 @@ keeps working when they are down. Only `publicClient` is required; Triptych's co
 pool manager are found from its chain.
 
 ```ts
-import { startRealtimeFeed } from "@triptych/sdk";
+import { startRealtimeFeed } from "@triptych-fi/sdk";
 
 const stop = startRealtimeFeed({
   publicClient,
@@ -261,7 +261,7 @@ A swap event doesn't say what Uniswap's fee switch took: `readPoolProtocolFee(pu
 ## Metrics
 
 The numbers an app shows: a position's value, profit, impermanent loss and APR, a market's rates, a pool's fee and
-rewards APR. The math is the Rust core's (`@triptych/sdk-core`), so every app shows the same figure; these functions take
+rewards APR. The math is the Rust core's (`@triptych-fi/sdk-core`), so every app shows the same figure; these functions take
 plain values and return plain values. Call `await loadCore()` once before the first one.
 
 A range's fee APR. A pool of concentrated liquidity has no single APR: its fees over its TVL depend on how wide its
@@ -270,7 +270,7 @@ liquidity in range (its fee growth). That is the APR of a full-range position, a
 concentration: how many times more liquidity a dollar buys in the range than at full range.
 
 ```ts
-import { concentrationOf, dilution, fullRangeApr, poolFeeGrowth, poolRangeApr, rangeApr } from "@triptych/sdk";
+import { concentrationOf, dilution, fullRangeApr, poolFeeGrowth, poolRangeApr, rangeApr } from "@triptych-fi/sdk";
 
 const stats = (await indexer.pools()).find((p) => p.key === pool.toLowerCase());
 
@@ -310,7 +310,7 @@ import {
   fablesStream,
   fetchFablesBudget,
   rangeApr,
-} from "@triptych/sdk";
+} from "@triptych-fi/sdk";
 
 // Fables: the week's budget, paid by staked depth and held to a fee credit, as Fables' app quotes it
 const [state, budget, staked, pools] = await Promise.all([
@@ -343,7 +343,7 @@ two pools.
 all from the indexer in one answer, at most half a minute old, and reads the chain only for a pool it lacks:
 
 ```ts
-import { fablesPoolStateOf } from "@triptych/sdk";
+import { fablesPoolStateOf } from "@triptych-fi/sdk";
 
 const read = (await indexer.fablesPools().catch(() => undefined))?.get(id);
 const state = read ? fablesPoolStateOf(poolId, read) : await fablesPoolState(triptych.dex("fables"), poolKey);
@@ -352,7 +352,7 @@ const state = read ? fablesPoolStateOf(poolId, read) : await fablesPoolState(tri
 An account's positions as one line, a position on a closed market, and how long a range held the price:
 
 ```ts
-import { positionAtLastClose, positionsSummary, timeInRange } from "@triptych/sdk";
+import { positionAtLastClose, positionsSummary, timeInRange } from "@triptych-fi/sdk";
 
 // A stock between sessions has no oracle price: value its positions at the feed's last answer, for display
 const { priced, unpriced } = await triptych.positionsOrUnpriced(account, ids);
@@ -371,7 +371,7 @@ const share = timeInRange(candles.map((c) => [c.time, c.close]), lower, upper);
 The protocol across every account (a stats page): a window's volume, a leaderboard, what is open per direction:
 
 ```ts
-import { activityTotals, leaderboard, openByMarket } from "@triptych/sdk";
+import { activityTotals, leaderboard, openByMarket } from "@triptych-fi/sdk";
 
 const since = Math.floor(Date.now() / 1000) - 7 * 86_400;
 const trades = await indexer.tradesSince(since); // every account's, read a page at a time
@@ -390,7 +390,7 @@ const open = openByMarket(await indexer.openPositions(), [{ market: poolId, pric
 Totals for a page's header: markets, a lender, an account:
 
 ```ts
-import { accountNetValue, lenderTotals, marketTotals } from "@triptych/sdk";
+import { accountNetValue, lenderTotals, marketTotals } from "@triptych-fi/sdk";
 
 const markets = await triptych.markets();
 const lenders = await triptych.lender(account);
@@ -421,7 +421,7 @@ A bot or AI agent trades for a user with this SDK like any wallet. Two ways to g
   can revoke it at any time.
 
 ```ts
-import { createSessionWallet } from "@triptych/sdk/session"; // needs @zerodev/sdk, @zerodev/permissions and tslib
+import { createSessionWallet } from "@triptych-fi/sdk/session"; // needs @zerodev/sdk, @zerodev/permissions and tslib
 
 // A wallet every intent and agent tool takes
 const wallet = await createSessionWallet({
@@ -452,7 +452,7 @@ trades with.
 Every intent is also a tool definition (name, description, JSON Schema), for any model or agent framework:
 
 ```ts
-import { intentTools, prepareIntent, preparedToJson } from "@triptych/sdk";
+import { intentTools, prepareIntent, preparedToJson } from "@triptych-fi/sdk";
 
 const prepared = await prepareIntent(triptych, toolCall.name, toolCall.input); // JSON in: amounts as decimal strings
 const result = preparedToJson(prepared); // JSON out: preview, warnings, approvals, value, actions
@@ -487,8 +487,8 @@ Only the router's aggregators (`ROUTER_AGGREGATORS`, `isRouterAggregator`: 0x, K
 and only exact-in swaps with a minimum.
 
 ```ts
-import init from "@triptych/sdk-core";
-import { alignTick, buildOpenPlan, encodeV3Route, priceToTick, type OpenInputs, type PlanContext } from "@triptych/sdk";
+import init from "@triptych-fi/sdk-core";
+import { alignTick, buildOpenPlan, encodeV3Route, priceToTick, type OpenInputs, type PlanContext } from "@triptych-fi/sdk";
 
 await init(); // once: the previews and swap sizing run in the WebAssembly core
 

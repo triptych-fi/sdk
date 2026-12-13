@@ -1,9 +1,9 @@
-import init, { initSync } from "@triptych/sdk-core";
+import init, { initSync } from "@triptych-fi/sdk-core";
 
 let loading: Promise<void> | undefined;
 
 /**
- * Loads the WebAssembly core (`@triptych/sdk-core`) once. Every intent calls it, so call it yourself only before using
+ * Loads the WebAssembly core (`@triptych-fi/sdk-core`) once. Every intent calls it, so call it yourself only before using
  * the pure flows (`buildOpenPlan`, `previewState`, …) directly.
  *
  * Works in browsers and bundlers (fetches the `.wasm` next to the package) and in Node (reads it from disk).
@@ -23,7 +23,7 @@ export function loadCore(): Promise<void> {
       const { fileURLToPath }: { fileURLToPath: (url: URL) => string } = await import(/* @vite-ignore */ url);
       initSync({
         module: await readFile(
-          fileURLToPath(new URL("triptych_sdk_core_bg.wasm", import.meta.resolve("@triptych/sdk-core"))),
+          fileURLToPath(new URL("triptych_sdk_core_bg.wasm", import.meta.resolve("@triptych-fi/sdk-core"))),
         ),
       });
     })();

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { initSync, sqrtPriceX96FromUsd } from "@triptych/sdk-core";
+import { initSync, sqrtPriceX96FromUsd } from "@triptych-fi/sdk-core";
 import type { Address, Hex } from "viem";
 import type * as sdk from "../src/index";
 import { encodeV3Route, RouterPlan } from "../src/index";
@@ -59,7 +59,7 @@ export type Flows = Pick<
 export function loadCore(): void {
   initSync({
     module: readFileSync(
-      fileURLToPath(new URL("triptych_sdk_core_bg.wasm", import.meta.resolve("@triptych/sdk-core"))),
+      fileURLToPath(new URL("triptych_sdk_core_bg.wasm", import.meta.resolve("@triptych-fi/sdk-core"))),
     ),
   });
 }

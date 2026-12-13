@@ -5,7 +5,7 @@
  * the web `Request`/`Response`):
  *
  * ```ts
- * import { zeroExProxy } from "@triptych/sdk/proxy";
+ * import { zeroExProxy } from "@triptych-fi/sdk/proxy";
  * export const GET = zeroExProxy({ apiKey: process.env.ZERO_EX_API_KEY, chainId: 4663 });
  * ```
  *

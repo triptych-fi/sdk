@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 import type { Address } from "viem";
 import { encodeMintData, type MintRange } from "../../dexes";
 import { ALL, LAST_OPENED, type PlanContext, RouterPlan, sameToken } from "../../router";

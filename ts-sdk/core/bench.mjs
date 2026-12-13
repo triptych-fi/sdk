@@ -1,4 +1,4 @@
-// Node benchmark for @triptych/sdk-core WebAssembly, driven by the same vector inputs as rust-sdk/metrics/benches/sdk.rs.
+// Node benchmark for @triptych-fi/sdk-core WebAssembly, driven by the same vector inputs as rust-sdk/metrics/benches/sdk.rs.
 // Run pinned to E-cores: taskset -c 4-11 node ts-sdk/core/bench.mjs
 // To compare another build (other compiler settings), pass its folder: node ts-sdk/core/bench.mjs path/to/pkg
 

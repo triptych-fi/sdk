@@ -1,5 +1,5 @@
 {
-  "name": "@triptych/sdk",
+  "name": "@triptych-fi/sdk",
   "version": "0.1.0",
   "description": "TypeScript SDK for Triptych on viem: one call per user action (open, close, margin, leverage, lend, liquidate), previews with the contracts' own math, an indexer client and agent tools.",
   "license": "MIT",
@@ -30,7 +30,7 @@
     "prepack": "tsup"
   },
   "dependencies": {
-    "@triptych/sdk-core": "workspace:*"
+    "@triptych-fi/sdk-core": "workspace:*"
   },
   "peerDependencies": {
     "@zerodev/permissions": "^5.6.0",

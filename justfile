@@ -67,7 +67,7 @@ publish-check:
     pnpm -r publish --dry-run --access public --no-git-checks
     cargo package --workspace --exclude triptych-sdk-wasm
 
-# At the versions in package.json and Cargo.toml: `@triptych/sdk-core`, then `@triptych/sdk`, then the three crates.
+# At the versions in package.json and Cargo.toml: `@triptych-fi/sdk-core`, then `@triptych-fi/sdk`, then the three crates.
 # Run on a clean main after `npm login` and `cargo login`, then tag that commit.
 # Publish to npm and crates.io
 publish: check publish-check

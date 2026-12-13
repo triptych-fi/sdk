@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 import type { LiquidityCurve } from "../indexer";
 
 /** One bucket of ticks and what it holds at the price now (whole tokens) */

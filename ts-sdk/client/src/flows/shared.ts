@@ -1,4 +1,4 @@
-import type * as core from "@triptych/sdk-core";
+import type * as core from "@triptych-fi/sdk-core";
 import type { Address } from "viem";
 import type { MarketView } from "../client";
 import { sameToken } from "../router";

@@ -301,7 +301,7 @@ export function createIndexerClient(config: IndexerConfig) {
       }),
 
     /**
-     * Server-ranked leaderboard over `[since, now]` computed at request time with `@triptych/sdk-core` math.
+     * Server-ranked leaderboard over `[since, now]` computed at request time with `@triptych-fi/sdk-core` math.
      * `limit` default 100 (max 500), `offset` default 0
      */
     leaderboard: (filter: LeaderboardFilter = {}) =>

@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 import type { Address } from "viem";
 import type { PositionFlow } from "../indexer";
 import { sameToken } from "../router";

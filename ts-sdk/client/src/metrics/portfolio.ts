@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 import { lenderTotals } from "./lending";
 
 /** One position, as its mark (`markPosition`) and the lens value it */

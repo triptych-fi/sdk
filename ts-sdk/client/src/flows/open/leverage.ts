@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 import type { OpenInputs } from "./inputs";
 import { collateralInput } from "./preview";
 import { borrowSplit } from "./shared";

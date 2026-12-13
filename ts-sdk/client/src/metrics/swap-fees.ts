@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 
 /** A pool's protocol fee: Uniswap v3's `1 / div` of the swap fee (0 for none), or v4's `pips` of the amount in */
 export type ProtocolFee = { div: number } | { pips: number };

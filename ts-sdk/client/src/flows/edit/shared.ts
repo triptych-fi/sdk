@@ -1,4 +1,4 @@
-import type * as core from "@triptych/sdk-core";
+import type * as core from "@triptych-fi/sdk-core";
 import type { PairView, PositionView } from "../../client";
 
 /** A position with what its previews need: the pair's oracle prices and risk settings, and each token's decimals */

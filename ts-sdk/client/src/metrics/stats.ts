@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 import type { OpenPositionRow, Trade } from "../indexer";
 import type { PoolPricing } from "./position";
 

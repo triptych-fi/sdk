@@ -1,4 +1,4 @@
-# @triptych/sdk
+# @triptych-fi/sdk
 
 > TypeScript SDK for Triptych, a lending protocol where DEX liquidity positions (Uniswap v3, Uniswap v4, Fables) are
 > collateral that borrows from its set's lending markets. Built on viem. One function per user action;
@@ -38,7 +38,7 @@
 
 ```ts
 import { createPublicClient, createWalletClient, http } from "viem";
-import { createTriptychClient } from "@triptych/sdk";
+import { createTriptychClient } from "@triptych-fi/sdk";
 
 const publicClient = createPublicClient({ chain, transport: http(rpcUrl) }); // `chain` is required: it picks the addresses
 const triptych = createTriptychClient({ publicClient });
@@ -98,7 +98,7 @@ minAmountOut?, via?, approve? }`: straight to the aggregator's own contract unle
 with a short wallet `INSUFFICIENT_BALANCE`), or by hand with `bestQuotes(aggregators, { tokenIn, tokenOut, amountIn, origin }, usdValue)` and
 `quote.build(sender, slippageBps, deadline)` (pass `origin, { skipChecks: true }` for a wallet that hasn't approved yet,
 and simulate it yourself with `simulateSwap`). ETH is `NATIVE_ETH`; ETH for WETH is a wrap, which `swap` refuses. Never put an API key in a
-browser: use the proxies in `@triptych/sdk/proxy`. Every aggregator is pinned to one contract per chain; approve only
+browser: use the proxies in `@triptych-fi/sdk/proxy`. Every aggregator is pinned to one contract per chain; approve only
 `quote.spender`, for the amount sold.
 
 ## Units
@@ -173,7 +173,7 @@ The feed reconnects by itself; never write your own reconnect logic around it. C
 ## As tools for a model
 
 ```ts
-import { intentTools, prepareIntent, preparedToJson } from "@triptych/sdk";
+import { intentTools, prepareIntent, preparedToJson } from "@triptych-fi/sdk";
 
 // intentTools: [{ name, description, inputSchema }] for all fourteen intents (JSON Schema; bigints as decimal strings)
 const prepared = await prepareIntent(triptych, toolCall.name, toolCall.input);
@@ -188,7 +188,7 @@ An agent never asks for a user's private key. The user gives it a session key: i
 (`TRIPTYCH_SESSION`).
 
 ```ts
-import { createSessionWallet } from "@triptych/sdk/session"; // needs @zerodev/sdk, @zerodev/permissions, tslib
+import { createSessionWallet } from "@triptych-fi/sdk/session"; // needs @zerodev/sdk, @zerodev/permissions, tslib
 
 const wallet = await createSessionWallet({
   publicClient, // its chain is the one traded on

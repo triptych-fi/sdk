@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 
 /**
  * Whether US stock prices are live at `timestamp` (unix seconds), by the contracts' own calendar: Sunday 20:00 to

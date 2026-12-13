@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 import { fullRangeRewardsApr, type LiquidityPrice } from "./range-apr";
 
 /**

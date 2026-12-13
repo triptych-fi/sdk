@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 import { maxBigInt } from "../router";
 
 /** A market's yearly rates (WAD, 1e18 = 100%) at a utilization */

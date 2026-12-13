@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 import type { PositionView } from "../../client";
 import type { PlanContext } from "../../router";
 import { ALL, RouterPlan } from "../../router";

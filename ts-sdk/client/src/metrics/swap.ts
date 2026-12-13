@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 
 /**
  * The share of a swap's value lost between what is paid and what is received, both in USD at market prices (0.01 is 1%).

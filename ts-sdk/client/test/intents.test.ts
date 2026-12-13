@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sqrtPriceX96FromUsd } from "@triptych/sdk-core";
+import { sqrtPriceX96FromUsd } from "@triptych-fi/sdk-core";
 import {
   type Address,
   createPublicClient,

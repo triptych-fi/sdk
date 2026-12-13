@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 import { type Address, erc20Abi, zeroAddress } from "viem";
 import { type BaseClient, loadCore, type MarketView, once, type PairView, type PositionView } from "../client";
 import { positionPool, type ResolvedPool } from "../dexes";

@@ -29,7 +29,7 @@ Visit [docs.triptych.fi](https://docs.triptych.fi/integrate/overview) for guides
 ### 1. Install
 
 ```bash
-pnpm add @triptych/sdk viem
+pnpm add @triptych-fi/sdk viem
 ```
 
 The packages aren't on npm yet. Until they are, [build them from source](#build-from-source).
@@ -39,7 +39,7 @@ The packages aren't on npm yet. Until they are, [build them from source](#build-
 ```ts
 import { createPublicClient, http } from "viem";
 import { robinhood } from "viem/chains";
-import { createTriptychClient } from "@triptych/sdk";
+import { createTriptychClient } from "@triptych-fi/sdk";
 
 const publicClient = createPublicClient({ chain: robinhood, transport: http() });
 const triptych = createTriptychClient({ publicClient, wallet }); // wallet: a viem wallet client
@@ -79,14 +79,14 @@ That's it. See the [docs](https://docs.triptych.fi/integrate/typescript) for eve
 
 | Package | Language | What it is |
 |---|---|---|
-| [`@triptych/sdk`](ts-sdk/client) | TypeScript | The client: one call per user action |
-| [`@triptych/sdk-core`](ts-sdk/core) | TypeScript | The Rust crates as WebAssembly |
+| [`@triptych-fi/sdk`](ts-sdk/client) | TypeScript | The client: one call per user action |
+| [`@triptych-fi/sdk-core`](ts-sdk/core) | TypeScript | The Rust crates as WebAssembly |
 | [`triptych-sdk-core`](rust-sdk/core) | Rust | The contracts' math |
 | [`triptych-sdk-flows`](rust-sdk/flows) | Rust | Sizing a transaction |
 | [`triptych-sdk-metrics`](rust-sdk/metrics) | Rust | The numbers an app shows |
 | [`triptych-sdk-wasm`](rust-sdk/wasm) | Rust | The JavaScript bindings |
 
-A TypeScript app needs `@triptych/sdk` only. In Rust, add the crate you call.
+A TypeScript app needs `@triptych-fi/sdk` only. In Rust, add the crate you call.
 
 ## Build from source
 

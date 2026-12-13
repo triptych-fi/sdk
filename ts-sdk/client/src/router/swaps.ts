@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 import type { Address, Hex } from "viem";
 
 /** The least a swap quoted at `amount` may pay within `slippageBps`: `amount · (1 - s)`, rounded down */

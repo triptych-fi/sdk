@@ -109,6 +109,6 @@ export interface Aggregator {
 
 /**
  * How to reach an aggregator that needs an API key: the key itself (servers: it is sent from your process), or the
- * URL of a proxy holding it (browsers: see `@triptych/sdk/proxy`)
+ * URL of a proxy holding it (browsers: see `@triptych-fi/sdk/proxy`)
  */
 export type KeyedAccess = { apiKey: string } | { proxyUrl: string };

@@ -1,5 +1,5 @@
 {
-  "name": "@triptych/sdk-core",
+  "name": "@triptych-fi/sdk-core",
   "version": "0.1.0",
   "description": "Triptych's contract math (the Rust core) as WebAssembly: health checks, lens searches, liquidation and market math, bit-exact with the contracts.",
   "license": "MIT",

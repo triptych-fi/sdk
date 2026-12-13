@@ -1,4 +1,4 @@
-import * as core from "@triptych/sdk-core";
+import * as core from "@triptych-fi/sdk-core";
 
 /**
  * What to approve for spending `amount`: 2% more and one wei, as amounts move a little between a preview and its
