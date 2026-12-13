@@ -2,6 +2,8 @@ import type { PositionFlow } from "./positions";
 
 /** One position's value inside a point: its size less its debt (none below zero) plus the fees it is owed */
 export interface PositionValuePoint {
+  /** Holder of this share. Older indexers omit it. */
+  account?: string;
   /** The deployment's key, which is its exchange's ("uniswap-v3"), as on a `Trade` */
   deployment: string;
   /** A decimal string, as on a `Trade` */
