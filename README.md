@@ -24,7 +24,7 @@ Visit [docs.triptych.fi](https://docs.triptych.fi/integrate/overview) for guides
 |---|---|
 | Robinhood Chain | Uniswap v3, Uniswap v4, Fables |
 
-## Quickstart
+## TypeScript quickstart
 
 ### 1. Install
 
@@ -72,6 +72,55 @@ await supply.execute(); // the missing approval, then the deposit
 ```
 
 That's it. See the [docs](https://docs.triptych.fi/integrate/typescript) for every method.
+
+## Rust quickstart
+
+The crates are the contracts' math as pure functions: you read the state from the chain and pass it in.
+
+```bash
+cargo add triptych-sdk-core alloy-primitives
+```
+
+Check a position's health, exactly as the contracts do:
+
+```rust
+use alloy_primitives::{U256, uint};
+use triptych_sdk_core::{Asset, CollateralInput, TokenInput, health, uniswap};
+
+fn main() -> Result<(), triptych_sdk_core::Error> {
+    // Each token's oracle price, decimals and stress factor (σ), as read from the chain
+    let eth = TokenInput {
+        price_wad: uint!(3000_000000000000000000_U256),
+        decimals: 18,
+        sigma_wad: uint!(1150000000000000000_U256),
+    };
+    let usdg = TokenInput {
+        price_wad: uint!(1000000000000000000_U256),
+        decimals: 6,
+        sigma_wad: uint!(1020000000000000000_U256),
+    };
+
+    // A full-range ETH / USDG position that owes 100 USDG
+    let collateral = CollateralInput {
+        sqrt_pa_x96: uniswap::MIN_SQRT_PRICE,
+        sqrt_pb_x96: uniswap::MAX_SQRT_PRICE,
+        liquidity: 100_000_000_000_000,
+        token0: eth,
+        token1: usdg,
+    };
+    let debt = collateral.debt(&Asset::Token1, U256::from(100_000_000_u64))?;
+
+    // The same four-corner health check the contracts run
+    let token_penalty = uint!(1080000000000000000_U256); // 1.08: each token's liquidation penalty
+    let penalty = health::position_penalty(token_penalty, token_penalty, &[]);
+    let result = health::evaluate(&collateral, &[debt], penalty)?;
+    assert!(result.passes());
+    Ok(())
+}
+```
+
+`triptych-sdk-flows` sizes a transaction and `triptych-sdk-metrics` computes what an app shows. See the
+[docs](https://docs.triptych.fi/integrate/rust) and [docs.rs](https://docs.rs/triptych-sdk-core).
 
 ## Packages
 

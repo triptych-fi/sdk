@@ -4,6 +4,12 @@ The numbers an app shows about Triptych markets and positions. Pure functions, n
 every app must show the same way, so it lives here. Built on [`triptych-sdk-core`](../core) (the contracts' math)
 and [`triptych-sdk-flows`](../flows).
 
+```bash
+cargo add triptych-sdk-metrics
+```
+
+API: [docs.rs/triptych-sdk-metrics](https://docs.rs/triptych-sdk-metrics). Guide: [docs.triptych.fi](https://docs.triptych.fi/integrate/rust).
+
 | Module | What it gives |
 |---|---|
 | `position`, `pnl` | A position valued at the pool's prices, its profit (open: borrow fees left out; closed), against holding, impermanent loss |
