@@ -32,8 +32,6 @@ Visit [docs.triptych.fi](https://docs.triptych.fi/integrate/overview) for guides
 pnpm add @triptych-fi/sdk viem
 ```
 
-The packages aren't on npm yet. Until they are, [build them from source](#build-from-source).
-
 ### 2. Create a client
 
 ```ts
