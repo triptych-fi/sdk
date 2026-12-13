@@ -47,10 +47,15 @@ export function positionMethods(ctx: ClientContext) {
      * `positions`, split by whether the oracle prices them now: one valued at a price it refuses (`stale`) comes back
      * in `unpriced`, naming that token, without its USD values, health or liquidation prices
      */
-    async positionsOrUnpriced(account: Address, ids: readonly bigint[]) {
-      const views = await publicClient.readContract({ ...lens, functionName: "getPositions", args: [account, ids] });
+    async positionsOrUnpriced(account: Address, ids: readonly bigint[], blockNumber?: bigint) {
+      const views = await publicClient.readContract({
+        ...lens,
+        blockNumber,
+        functionName: "getPositions",
+        args: [account, ids],
+      });
       const stale = views.filter((v) => v.stale);
-      const refused = await refusedTokens(ctx, stale);
+      const refused = await refusedTokens(ctx, stale, blockNumber);
       const unpriced = stale.map((v) => unpricedPosition(v, refused.get(v.id) ?? v.token0));
       return { priced: views.filter((v) => !v.stale), unpriced };
     },

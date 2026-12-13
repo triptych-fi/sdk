@@ -64,6 +64,7 @@ export const unpricedPosition = (v: LensPosition, unpricedToken: Address): Unpri
 export async function refusedTokens(
   { publicClient, lens }: ClientContext,
   positions: readonly LensPosition[],
+  blockNumber?: bigint,
 ): Promise<Map<bigint, Address>> {
   const result = new Map<bigint, Address>();
   if (positions.length === 0) return result;
@@ -75,7 +76,9 @@ export async function refusedTokens(
   }
   const entries = [...unique.entries()];
   const prices = await Promise.all(
-    entries.map(([, token]) => publicClient.readContract({ ...lens, functionName: "price", args: [token] })),
+    entries.map(([, token]) =>
+      publicClient.readContract({ ...lens, blockNumber, functionName: "price", args: [token] }),
+    ),
   );
   const refused = new Set(entries.filter((_, i) => prices[i]?.[2]).map(([key]) => key));
   for (const v of positions) {
