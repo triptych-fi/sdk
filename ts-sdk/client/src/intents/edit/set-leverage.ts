@@ -8,6 +8,7 @@ import {
   leveragePlan,
   maxLeverageFor,
   previewState,
+  repaymentMinimums,
 } from "../../flows";
 import { sameToken } from "../../router";
 import { type EditIntentPreview, editPreview, loadPosition } from "../position";
@@ -21,6 +22,8 @@ import { lowCash } from "./shared";
 export interface SetLeverageArgs extends PositionArgs, Tolerant, Routed {
   /** The leverage to reach: size over margin, from 1 */
   leverage: number;
+  /** Also bound final leverage, units, health and debt at execution. Requires router action 21. */
+  checkPosition?: boolean;
   /**
    * Raising it, what is borrowed: `"pair"` (both tokens in the range's ratio: the default), `"token0"` or `"token1"`.
    * Lowering it repays each debt in proportion
@@ -85,6 +88,7 @@ export async function setLeverage(client: BaseClient, args: SetLeverageArgs): Pr
       },
     );
   const base = {
+    repayAtLeast: client.deployment.repayAtLeast,
     slippageBps,
     swapFeeWad: pool.swapFeeWad,
     route: pool.route,
@@ -96,6 +100,28 @@ export async function setLeverage(client: BaseClient, args: SetLeverageArgs): Pr
     quoterFor(client, pool, args, slippageBps),
   );
   const { preview, warnings } = editPreview(context, state);
+  if (args.checkPosition) {
+    if (!client.deployment.checkPosition || change.redeemWad === 0n)
+      throw new TriptychError(
+        "INVALID_INPUT",
+        "Final position checks require a supported router and a leverage decrease",
+      );
+    const min = repaymentMinimums(position, change, slippageBps);
+    const { before, after } = preview;
+    // Allow for interest between the snapshot and inclusion. The fixed repayments
+    // still have to succeed independently of the ceilings.
+    const cap = (debt: bigint, paid: bigint) => debt - paid + debt / 10000n + 2n;
+    const marginFloor = (after.marginUsdWad * (10000n - slippageBps)) / 10000n;
+    if (marginFloor <= 0n) throw new TriptychError("INVALID_INPUT", "Cannot bound leverage without positive margin");
+    const wad = 10n ** 18n;
+    plan.checkPosition(position.id, {
+      maxDebt0: cap(before.debt0, min.repay0),
+      maxDebt1: cap(before.debt1, min.repay1),
+      minUnits: position.units - (position.units * change.redeemWad) / wad,
+      minHealthWad: wad,
+      maxLeverageWad: (after.collateralUsdWad * wad + marginFloor - 1n) / marginFloor,
+    });
+  }
   if (noSwap && preview.after.leverage - args.leverage >= 0.005)
     warnings.push({
       code: "TARGET_NOT_REACHED",

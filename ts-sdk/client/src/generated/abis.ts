@@ -22,12 +22,12 @@ export const triptychFactoryAbi = [
       {
         "name": "marketManagerDeployer_",
         "type": "address",
-        "internalType": "address"
+        "internalType": "contract IMarketManagerDeployer"
       },
       {
         "name": "positionManagerDeployer_",
         "type": "address",
-        "internalType": "address"
+        "internalType": "contract IPositionManagerDeployer"
       }
     ],
     "stateMutability": "nonpayable"
@@ -257,7 +257,7 @@ export const triptychFactoryAbi = [
       {
         "name": "",
         "type": "address",
-        "internalType": "address"
+        "internalType": "contract IMarketManagerDeployer"
       }
     ],
     "stateMutability": "view"
@@ -315,7 +315,7 @@ export const triptychFactoryAbi = [
       {
         "name": "",
         "type": "address",
-        "internalType": "address"
+        "internalType": "contract IPositionManagerDeployer"
       }
     ],
     "stateMutability": "view"
@@ -567,7 +567,18 @@ export const triptychFactoryAbi = [
   },
   {
     "type": "error",
-    "name": "PositionManagerAddressMismatch",
+    "name": "UnknownName",
+    "inputs": [
+      {
+        "name": "name",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "WrongManagerAddress",
     "inputs": [
       {
         "name": "expected",
@@ -578,17 +589,6 @@ export const triptychFactoryAbi = [
         "name": "deployed",
         "type": "address",
         "internalType": "address"
-      }
-    ]
-  },
-  {
-    "type": "error",
-    "name": "UnknownName",
-    "inputs": [
-      {
-        "name": "name",
-        "type": "bytes32",
-        "internalType": "bytes32"
       }
     ]
   },
@@ -6032,6 +6032,11 @@ export const triptychRouterAbi = [
   },
   {
     "type": "error",
+    "name": "PositionBoundsFailed",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "Reentrant",
     "inputs": []
   },
@@ -6436,6 +6441,11 @@ export const triptychFablesRouterAbi = [
   {
     "type": "error",
     "name": "PartialFill",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "PositionBoundsFailed",
     "inputs": []
   },
   {
@@ -9503,6 +9513,11 @@ export const uniswapV4AdapterAbi = [
   },
   {
     "type": "error",
+    "name": "MintAmountsChanged",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "NoExactDeposit",
     "inputs": []
   },
@@ -11350,6 +11365,11 @@ export const triptychErrorsAbi = [
   },
   {
     "type": "error",
+    "name": "MintAmountsChanged",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "MoreThanUnsettled",
     "inputs": []
   },
@@ -11542,19 +11562,8 @@ export const triptychErrorsAbi = [
   },
   {
     "type": "error",
-    "name": "PositionManagerAddressMismatch",
-    "inputs": [
-      {
-        "name": "expected",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "deployed",
-        "type": "address",
-        "internalType": "address"
-      }
-    ]
+    "name": "PositionBoundsFailed",
+    "inputs": []
   },
   {
     "type": "error",
@@ -11824,6 +11833,22 @@ export const triptychErrorsAbi = [
         "name": "asset",
         "type": "address",
         "internalType": "Currency"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "WrongManagerAddress",
+    "inputs": [
+      {
+        "name": "expected",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "deployed",
+        "type": "address",
+        "internalType": "address"
       }
     ]
   },

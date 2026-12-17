@@ -4,6 +4,7 @@ export {
   leverageDownNoSwap,
   leveragePlan,
   maxLeverageFor,
+  repaymentMinimums,
 } from "./leverage";
 export { addMarginPlan, redeemedAmounts, removeMarginPlan } from "./margin";
 export { repayPlan, repayPull } from "./repay";

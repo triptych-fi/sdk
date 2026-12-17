@@ -28,6 +28,10 @@ export interface TriptychDeployment {
   /** The adapter's index in its set, the top byte of its positions' ids (`positionAdapterIndex`): 0 when isolated */
   adapterIndex: number;
   startBlock: number;
+  /** Set only after verifying that the deployed router supports final position bounds (action 21). */
+  checkPosition?: boolean;
+  /** Router supports a single bounded repayment (action 22). */
+  repayAtLeast?: boolean;
   contracts: {
     factory: Address;
     /** The factory's admin (absent in older deployments) */

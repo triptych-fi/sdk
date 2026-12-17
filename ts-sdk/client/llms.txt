@@ -56,7 +56,7 @@ Reads are batched through Multicall3 automatically. Preparing an intent takes tw
 | `addMargin` | `account, id, margin` | Adds margin: lower leverage |
 | `removeMargin` | `account, id, fraction` | Takes margin out: higher leverage |
 | `repay` | `account, id, repay` (`"all"` or amounts), `gasReserve?` | Repays debt from the wallet; paying in ETH leaves `gasReserve` for gas |
-| `setLeverage` | `account, id, leverage` | Moves to a target leverage, wallet untouched; `swap: false` lowers it with no swap |
+| `setLeverage` | `account, id, leverage, borrow?, swap?, checkPosition?` | Moves to a target leverage, wallet untouched; lowering enforces minimum repayments and sweeps redeemed surplus (`swap: false` lowers with no swap; `checkPosition: true` adds on-chain final bounds on supported routers) |
 | `switchDebt` | `account, id, from` | Moves a debt from one of the position's tokens into the other, wallet untouched |
 | `collectFees` | `account, id` | Pays out earned swap fees |
 | `compound` | `account, id` | Adds earned fees to the position |

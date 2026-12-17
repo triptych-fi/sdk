@@ -66,18 +66,14 @@ export function poolAmounts(position: ClosablePosition): { amount0: bigint; amou
   return amountsForLiquidity(position, position.poolSqrtPriceX96, position.liquidity);
 }
 
-/**
- * Adds the swaps that turn what a redeem surely paid (`held`) into each of `repays` (the pair's tokens), the other
- * pair token sold for the shortfall
- */
-export function swapIntoDebts(
-  plan: RouterPlan,
+/** Sizes the swaps that turn `held` into each of `repays` (the pair's tokens), selling the other token for any shortfall */
+export function debtSwaps(
   held: ReadonlyMap<Address, bigint>,
   repays: readonly { asset: Address; assets: bigint }[],
   pair: { token0: Address; token1: Address },
   markets: readonly MarketView[],
-  context: PlanContext,
-): void {
+  context: Pick<PlanContext, "slippageBps" | "swapFeeWad">,
+): { tokenIn: Address; tokenOut: Address; amountIn: bigint; minOut: bigint }[] {
   const repay = (side: core.Side) => repays.find((r) => sideOf(pair, r.asset) === side)?.assets.toString() ?? "0";
   // A missing market only matters when a swap needs its price, where the core then fails
   const price = (token: Address) => priced(marketOf(markets, token)) ?? { priceWad: "0", decimals: 0 };
@@ -94,9 +90,27 @@ export function swapIntoDebts(
     slippageBps: context.slippageBps.toString(),
     swapFeeWad: context.swapFeeWad.toString(),
   });
-  for (const s of swaps) {
-    const [tokenIn, tokenOut] = [tokenOf(pair, s.sell), tokenOf(pair, s.sell === "token0" ? "token1" : "token0")];
-    const [amountIn, minOut] = [BigInt(s.amountIn), BigInt(s.minOut)];
+  return swaps.map((s) => ({
+    tokenIn: tokenOf(pair, s.sell),
+    tokenOut: tokenOf(pair, s.sell === "token0" ? "token1" : "token0"),
+    amountIn: BigInt(s.amountIn),
+    minOut: BigInt(s.minOut),
+  }));
+}
+
+/**
+ * Adds the swaps that turn what a redeem surely paid (`held`) into each of `repays` (the pair's tokens), the other
+ * pair token sold for the shortfall
+ */
+export function swapIntoDebts(
+  plan: RouterPlan,
+  held: ReadonlyMap<Address, bigint>,
+  repays: readonly { asset: Address; assets: bigint }[],
+  pair: { token0: Address; token1: Address },
+  markets: readonly MarketView[],
+  context: PlanContext,
+): void {
+  for (const { tokenIn, tokenOut, amountIn, minOut } of debtSwaps(held, repays, pair, markets, context)) {
     plan.swap(
       tokenIn,
       tokenOut,

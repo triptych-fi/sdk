@@ -8,5 +8,6 @@ export * from "./position";
 export * from "./prepared";
 export * from "./rewards";
 export * from "./routes";
+export * from "./simulate-edit";
 export { DEFAULT_SLIPPAGE_BPS, MAX_SLIPPAGE_BPS } from "./slippage";
 export * from "./swap";

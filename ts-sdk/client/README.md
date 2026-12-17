@@ -120,6 +120,17 @@ Every intent has that shape:
 | `supply` / `withdraw` | Lends a token, or takes the deposit back |
 | `swap` | Swaps through the best aggregator route, simulated first |
 
+- **`setLeverage`** requires minimum repayments on decreases. The SDK sweeps surplus into the debt
+  with swaps enabled. A full payoff can still leave change. With `swap: false`, look for
+  `TARGET_NOT_REACHED` when the position cannot supply the token needed to repay. On a deployment
+  advertising `checkPosition`, pass `checkPosition: true` to also bound the ending leverage, debt,
+  units and health. This extra read of the position costs gas and defaults to off.
+- **`simulateEdit(client, account, id, edit)`** runs a prepared edit and its prerequisite calls between
+  lens and balance reads in one simulated block. It requires an RPC supporting `eth_simulateV1`.
+  Inspect `before`, `after`, `wallet0` and `wallet1` against your intent. Native ETH is included in
+  the WETH delta. The helper signs nothing and charges no onchain gas. An ordinary successful
+  `eth_call` alone cannot tell you the resulting leverage. Neither simulation fixes the execution
+  price or verifies wallet signatures and bundler fees.
 - **`pool`** names its DEX and what identifies the pool there: `{ dex: "uniswap-v3", fee }`,
   `{ dex: "uniswap-v4", fee, tickSpacing }` (plus `hooks` for a hooked pool), `{ dex: "fables", hooks, tickSpacing }`.
 - **`stake`** is for a Fables pool: FABLES instead of the pool's swap fees, default true. `stake: false` opens the

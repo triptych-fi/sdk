@@ -69,7 +69,17 @@ for (const file of readdirSync(join(contracts, "deployments"))) {
   for (const [key, d] of Object.entries(chain.deployments)) {
     // A file written before sets could share adapters has none of the three: each DEX was its own isolated set,
     // named after it
-    const { name, startBlock, pairKey, set = name, isolated = true, adapterIndex = 0, ...own } = d;
+    const {
+      name,
+      startBlock,
+      pairKey,
+      checkPosition,
+      repayAtLeast,
+      set = name,
+      isolated = true,
+      adapterIndex = 0,
+      ...own
+    } = d;
     deployments.push({
       chain: chain.chain,
       chainId: chain.chainId,
@@ -81,6 +91,8 @@ for (const file of readdirSync(join(contracts, "deployments"))) {
       isolated,
       adapterIndex,
       startBlock,
+      checkPosition,
+      repayAtLeast,
       contracts: { ...chain.shared, ...own },
       external: chain.external,
       pairKey,

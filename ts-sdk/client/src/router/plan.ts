@@ -39,6 +39,8 @@ export const Action = {
    * deployment: the live ones don't know it, and no plan here uses it yet
    */
   IncreaseExact: 20,
+  CheckPosition: 21,
+  RepayAtLeast: 22,
 } as const;
 /** One shared action code in `TriptychRouter.Action` (`0..127`) */
 export type Action = (typeof Action)[keyof typeof Action];
@@ -82,6 +84,15 @@ const PERMIT_BATCH_PARAM = {
   ],
 } as const;
 
+/** Final state required on a router with CheckPosition. Pair debt is in token units, health and leverage in WAD. */
+export interface PositionBounds {
+  maxDebt0?: bigint;
+  maxDebt1?: bigint;
+  minUnits?: bigint;
+  minHealthWad?: bigint;
+  maxLeverageWad?: bigint;
+}
+
 /** What `TriptychRouter.execute` takes */
 export interface EncodedPlan {
   actions: Hex;
@@ -115,8 +126,9 @@ export class RouterPlan {
   }
 
   pull(token: Address, amount: bigint): this {
+    this.add(Action.Pull, encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [token, amount]));
     this.pulled.push({ token, amount });
-    return this.add(Action.Pull, encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [token, amount]));
+    return this;
   }
 
   /**
@@ -146,15 +158,16 @@ export class RouterPlan {
     maxBorrow0: bigint,
     maxBorrow1: bigint,
   ): this {
-    if (fromUser0 > 0n) this.pulled.push({ token: pair[0], amount: fromUser0 });
-    if (fromUser1 > 0n) this.pulled.push({ token: pair[1], amount: fromUser1 });
-    return this.add(
+    this.add(
       Action.OpenExact,
       encodeAbiParameters(
         [{ type: "bytes" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }],
         [adapterData, fromUser0, fromUser1, maxBorrow0, maxBorrow1],
       ),
     );
+    if (fromUser0 > 0n) this.pulled.push({ token: pair[0], amount: fromUser0 });
+    if (fromUser1 > 0n) this.pulled.push({ token: pair[1], amount: fromUser1 });
+    return this;
   }
 
   /**
@@ -242,6 +255,14 @@ export class RouterPlan {
     );
   }
 
+  /** Router action 22. Pay ALL and require at least minimum, capped at the actual debt. */
+  repayAtLeast(id: bigint, asset: Address, minimum: bigint): this {
+    return this.add(
+      Action.RepayAtLeast,
+      encodeAbiParameters([{ type: "uint256" }, { type: "address" }, { type: "uint256" }], [id, asset, minimum]),
+    );
+  }
+
   repay(id: bigint, asset: Address, amount: bigint): this {
     return this.add(
       Action.Repay,
@@ -311,6 +332,31 @@ export class RouterPlan {
     );
   }
 
+  /** Must be last. Only supported on routers with action 21. Id 0 checks the position just opened. */
+  checkPosition(id: bigint, bounds: PositionBounds): this {
+    return this.add(
+      Action.CheckPosition,
+      encodeAbiParameters(
+        [
+          { type: "uint256" },
+          { type: "uint256" },
+          { type: "uint256" },
+          { type: "uint256" },
+          { type: "uint256" },
+          { type: "uint256" },
+        ],
+        [
+          id,
+          bounds.maxDebt0 ?? ALL,
+          bounds.maxDebt1 ?? ALL,
+          bounds.minUnits ?? 0n,
+          bounds.minHealthWad ?? 0n,
+          bounds.maxLeverageWad ?? ALL,
+        ],
+      ),
+    );
+  }
+
   get length(): number {
     return this.steps.length;
   }
@@ -323,6 +369,7 @@ export class RouterPlan {
   }
 
   private add(action: number, params: Hex): this {
+    if (this.steps.at(-1)?.action === Action.CheckPosition) throw new Error("CheckPosition must be last");
     this.steps.push({ action, params });
     return this;
   }

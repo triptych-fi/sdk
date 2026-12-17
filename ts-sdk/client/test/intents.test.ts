@@ -102,8 +102,8 @@ const position = {
   ...range,
   poolSqrtPriceX96,
   liquidity: liquidityForAmounts(range, poolSqrtPriceX96, WAD, 3000_000000n),
-  units: 5n,
-  totalUnits: 5n,
+  units: WAD,
+  totalUnits: WAD,
   collateralUsdWad: 6000n * WAD,
   debtUsdWad: 2000n * WAD,
   healthWad: 2n * WAD,
@@ -140,7 +140,7 @@ function mock(
 ) {
   const sent: { plan: string; options: unknown }[] = [];
   const direct: string[] = [];
-  const held = { ...position, ...over.position, units: over.held === false ? 0n : 5n };
+  const held = { ...position, ...over.position, ...(over.held === false ? { units: 0n } : {}) };
   const reads: Record<string, (args: readonly unknown[]) => unknown> = {
     getPair: () => ({ ...pairView, pairKey: "0x00", ...over.pair }),
     getMarkets: () => over.markets ?? markets,
@@ -696,6 +696,22 @@ test("setLeverage borrows up and repays down, to the target", async () => {
   assert.ok(down.preview.redeemWad > 0n && down.preview.repay1 > 0n);
   const now = up.preview.before.leverage;
   await assert.rejects(setLeverage(mock().client, { ...edits, leverage: now }), fails("NOTHING_TO_DO"));
+});
+
+test("setLeverage selects the supported repayment and only adds a requested final check", async () => {
+  const { client } = mock();
+  const next = { ...client, deployment: { ...client.deployment, repayAtLeast: true, checkPosition: true } };
+  const args = { ...edits, leverage: 1.2 };
+  assert.match((await setLeverage(client, args)).plan.encode().actions, /0505$/);
+  assert.match((await setLeverage(next, args)).plan.encode().actions, /16$/);
+  const checked = await setLeverage(next, { ...args, checkPosition: true });
+  assert.match(checked.plan.encode().actions, /1615$/);
+  assert.throws(() => checked.plan.repay(7n, stable, ALL), /must be last/);
+  assert.throws(() => checked.plan.pull(stable, 1n), /must be last/);
+  assert.deepEqual(checked.plan.pulls, []);
+  await assert.rejects(setLeverage(client, { ...args, checkPosition: true }), fails("INVALID_INPUT"));
+  await assert.rejects(setLeverage(next, { ...args, leverage: 3, checkPosition: true }), fails("INVALID_INPUT"));
+  await assert.rejects(setLeverage(mock({ position: { units: 1n } }).client, args), fails("NOTHING_TO_DO"));
 });
 
 test("setLeverage with swap false repays each debt with its own token only", async () => {
